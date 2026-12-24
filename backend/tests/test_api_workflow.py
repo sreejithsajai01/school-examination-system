@@ -352,6 +352,37 @@ def test_full_examination_workflow(api, admin_user, reference_data):
         format="json",
     )
     assert resp.status_code == 200, resp.content
+    graced = resp.json()
+    # Grace is stored as a separate adjustment; the original mark is untouched
+    assert Decimal(graced["original_marks"]) == Decimal("85.00")
+    assert len(graced["adjustments"]) == 1
+    adj = graced["adjustments"][0]
+    assert adj["adjustment_type"] == "GRACE"
+    assert Decimal(adj["adjustment_marks"]) == Decimal("5.00")
+    assert adj["reason"] == "Moderation"
+    assert adj["approved_by"] == str(admin_user.id)
+    assert adj["approved_by_username"] == "testadmin"
+
+    # Active publication is flagged for recalculation after the grace adjustment
+    resp = api.get(f"/api/v1/results/publications/{publication_id}/")
+    assert resp.status_code == 200
+    assert resp.json()["publication_status"] == "REQUIRES_RECALCULATION"
+
+    # Negative grace and grace exceeding the configured maximum are rejected
+    resp = api.post(
+        f"/api/v1/marks/{mark_id}/grace/",
+        {"grace_marks": "-1.00", "reason": "Invalid"},
+        format="json",
+    )
+    assert resp.status_code == 400
+    # 85 original + 5 existing + 20 new = 110 > 100 maximum
+    resp = api.post(
+        f"/api/v1/marks/{mark_id}/grace/",
+        {"grace_marks": "20.00", "reason": "Too much"},
+        format="json",
+    )
+    assert resp.status_code == 400
+    assert "maximum marks" in resp.json()["detail"]
 
     resp = api.post(
         f"/api/v1/results/publications/{publication_id}/recalculate/",
@@ -362,7 +393,56 @@ def test_full_examination_workflow(api, admin_user, reference_data):
     new_pub = resp.json()
     assert new_pub["version_number"] == 2
 
-    # 10. Audit log is reachable
+    # Recalculated results include the grace adjustment (85 + 5 = 90%)
+    resp = api.get(f"/api/v1/results/publications/{new_pub['id']}/student-results/")
+    assert resp.status_code == 200, resp.content
+    recalculated = resp.json()
+    assert len(recalculated) == 1
+    assert Decimal(recalculated[0]["percentage"]) == Decimal("90.00")
+    assert recalculated[0]["overall_grade"] == "A+"
+    detail = api.get(f"/api/v1/results/student-results/{recalculated[0]['id']}/").json()
+    assert Decimal(detail["subject_details"][0]["original_marks"]) == Decimal("85.00")
+    assert Decimal(detail["subject_details"][0]["adjustment_marks"]) == Decimal("5.00")
+    assert Decimal(detail["subject_details"][0]["obtained_marks"]) == Decimal("90.00")
+
+    # 10. Post-publication mark correction: stored as a CORRECTION adjustment
+    # relative to the current effective mark (85 original + 5 grace = 90 -> 92)
+    resp = api.post(
+        f"/api/v1/marks/{mark_id}/correct/",
+        {"new_marks": "92.00", "reason": "Script re-evaluation"},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    corrected = resp.json()
+    assert Decimal(corrected["original_marks"]) == Decimal("85.00")
+    types = {a["adjustment_type"]: a for a in corrected["adjustments"]}
+    assert Decimal(types["CORRECTION"]["adjustment_marks"]) == Decimal("2.00")
+    assert types["CORRECTION"]["reason"] == "Script re-evaluation"
+
+    # The active v2 publication is flagged for recalculation after correction
+    resp = api.get(f"/api/v1/results/publications/{new_pub['id']}/")
+    assert resp.status_code == 200
+    assert resp.json()["publication_status"] == "REQUIRES_RECALCULATION"
+
+    resp = api.post(
+        f"/api/v1/results/publications/{new_pub['id']}/recalculate/",
+        {"grading_version_id": str(grading_version.id)},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    third_pub = resp.json()
+    assert third_pub["version_number"] == 3
+    resp = api.get(f"/api/v1/results/publications/{third_pub['id']}/student-results/")
+    assert resp.status_code == 200, resp.content
+    third_result = resp.json()[0]
+    assert Decimal(third_result["percentage"]) == Decimal("92.00")
+    assert third_result["overall_grade"] == "A+"
+
+    resp = api.get(f"/api/v1/marks/{mark_id}/history/")
+    assert resp.status_code == 200
+    assert resp.json()[0]["reason"] == "Script re-evaluation"
+
+    # 11. Audit log is reachable
     resp = api.get("/api/v1/audit-logs/")
     assert resp.status_code == 200
     assert "results" in resp.json()

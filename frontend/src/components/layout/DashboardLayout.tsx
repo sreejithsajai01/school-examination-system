@@ -8,6 +8,7 @@ function breadcrumb(pathname: string) {
     '/': 'Dashboard', '/students': 'Students', '/academics': 'Academic Years',
     '/classes': 'Classes & Sections', '/subjects': 'Subjects',
     '/examinations': 'Examinations', '/marks': 'Marks Entry',
+    '/grace': 'Grace Marks & Corrections',
     '/grading': 'Grading Criteria', '/results': 'Result Processing',
     '/publications': 'Published Results', '/supplementary': 'Supplementary Exams',
     '/audit': 'Audit Logs', '/users': 'Users & Teachers', '/settings': 'Settings',

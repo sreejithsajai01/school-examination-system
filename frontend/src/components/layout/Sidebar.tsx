@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Users, Calendar, Building2, BookOpen,
-  ClipboardList, PenLine, Award, BarChart2, FileCheck,
+  ClipboardList, PenLine, Scale, Award, BarChart2, FileCheck,
   RefreshCw, ScrollText, Settings, LogOut, UserCog
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
@@ -15,6 +15,7 @@ const nav = [
   { to: '/subjects', icon: BookOpen, label: 'Subjects' },
   { to: '/examinations', icon: ClipboardList, label: 'Examinations' },
   { to: '/marks', icon: PenLine, label: 'Marks Entry' },
+  { to: '/grace', icon: Scale, label: 'Grace & Corrections' },
   { to: '/grading', icon: Award, label: 'Grading Criteria' },
   { to: '/results', icon: BarChart2, label: 'Result Processing' },
   { to: '/publications', icon: FileCheck, label: 'Published Results' },

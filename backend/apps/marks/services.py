@@ -7,6 +7,17 @@ from .models import Mark, MarkAdjustment, MarkHistory
 from .validators import validate_marks_within_range, validate_grace_marks
 
 
+def _flag_publications_for_recalculation(mark: Mark) -> None:
+    """Mark any active published result for recalculation after a mark change."""
+    from apps.results.models import ResultPublication
+    from common.constants import PublicationStatus
+
+    ResultPublication.objects.filter(
+        examination=mark.examination_subject.examination,
+        publication_status=PublicationStatus.PUBLISHED,
+    ).update(publication_status=PublicationStatus.REQUIRES_RECALCULATION)
+
+
 class MarksService:
 
     @staticmethod
@@ -73,9 +84,16 @@ class MarksService:
         except Mark.DoesNotExist:
             raise ServiceError(f'Mark {mark_id} not found.')
 
+        if mark.attendance_status != AttendanceStatus.PRESENT:
+            raise ServiceError('Grace marks can only be applied to PRESENT marks.')
+
         grace_marks = Decimal(str(grace_marks))
+        existing_adjustments = sum(
+            (adj.adjustment_marks for adj in mark.adjustments.all()),
+            Decimal('0'),
+        )
         validate_grace_marks(
-            original_marks=mark.original_marks,
+            original_marks=(mark.original_marks or Decimal('0')) + existing_adjustments,
             grace_marks=grace_marks,
             maximum_marks=mark.examination_subject.maximum_marks,
         )
@@ -87,6 +105,7 @@ class MarksService:
             reason=reason,
             approved_by=approved_by,
         )
+        _flag_publications_for_recalculation(mark)
         return mark
 
     @staticmethod
@@ -101,10 +120,17 @@ class MarksService:
         new_marks = Decimal(str(new_marks))
         validate_marks_within_range(new_marks, mark.examination_subject.maximum_marks)
 
-        # Record history
+        existing_adjustments = sum(
+            (adj.adjustment_marks for adj in mark.adjustments.all()),
+            Decimal('0'),
+        )
+        current_marks = (mark.original_marks or Decimal('0')) + existing_adjustments
+
+        # Record history; the original mark stays intact and the correction
+        # is stored as a CORRECTION adjustment (difference from current marks).
         MarkHistory.objects.create(
             mark=mark,
-            previous_marks=mark.original_marks,
+            previous_marks=current_marks,
             updated_marks=new_marks,
             previous_attendance=mark.attendance_status,
             updated_attendance=mark.attendance_status,
@@ -112,8 +138,7 @@ class MarksService:
             changed_by=corrected_by,
         )
 
-        # Create correction adjustment (difference)
-        diff = new_marks - (mark.original_marks or Decimal('0'))
+        diff = new_marks - current_marks
         MarkAdjustment.objects.create(
             mark=mark,
             adjustment_type=AdjustmentType.CORRECTION,
@@ -121,7 +146,5 @@ class MarksService:
             reason=reason,
             approved_by=corrected_by,
         )
-
-        mark.original_marks = new_marks
-        mark.save(update_fields=['original_marks', 'updated_at'])
+        _flag_publications_for_recalculation(mark)
         return mark

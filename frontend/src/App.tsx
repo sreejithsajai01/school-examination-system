@@ -13,6 +13,7 @@ import Subjects from './pages/subjects/Subjects'
 import ExamList from './pages/examinations/ExamList'
 import ExamDetails from './pages/examinations/ExamDetails'
 import MarksEntry from './pages/marks/MarksEntry'
+import GraceCorrections from './pages/marks/GraceCorrections'
 import GradingCriteria from './pages/grading/GradingCriteria'
 import ResultProcessing from './pages/results/ResultProcessing'
 import PublishedResults from './pages/results/PublishedResults'
@@ -53,6 +54,7 @@ export default function App() {
               <Route path="/examinations" element={<ExamList />} />
               <Route path="/examinations/:id" element={<ExamDetails />} />
               <Route path="/marks" element={<MarksEntry />} />
+              <Route path="/grace" element={<GraceCorrections />} />
               <Route path="/grading" element={<GradingCriteria />} />
               <Route path="/results" element={<ResultProcessing />} />
               <Route path="/publications" element={<PublishedResults />} />

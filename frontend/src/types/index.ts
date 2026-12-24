@@ -67,6 +67,7 @@ export interface ExaminationSubject {
 // ─── Marks ────────────────────────────────────────────────────────────────
 export interface Mark {
   id: string; examination_subject: string; student: string
+  student_name: string; subject_name: string; maximum_marks: string
   original_marks: string | null
   attendance_status: 'PRESENT' | 'ABSENT' | 'EXEMPTED'
   attempt_number: number; created_at: string; updated_at: string
@@ -74,12 +75,14 @@ export interface Mark {
 }
 export interface MarkAdjustment {
   id: string; mark: string; adjustment_type: 'GRACE' | 'CORRECTION'
-  adjustment_marks: string; reason: string; approved_by: string | null; created_at: string
+  adjustment_marks: string; reason: string; approved_by: string | null
+  approved_by_username: string | null; created_at: string
 }
 export interface MarkHistory {
   id: string; mark: string; previous_marks: string | null; updated_marks: string | null
   previous_attendance: string; updated_attendance: string
-  reason: string; changed_by: string | null; created_at: string
+  reason: string; changed_by: string | null; changed_by_username: string | null
+  created_at: string
 }
 
 // ─── Grading ──────────────────────────────────────────────────────────────

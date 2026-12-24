@@ -82,10 +82,11 @@ This application addresses those problems with a structured relational schema, m
 - Grace marks and corrections stored as adjustments.
 
 ### 5. Grace Marks Management
-- Grace marks recorded as a `MarkAdjustment` (`GRACE`).
+- Grace marks recorded as a `MarkAdjustment` (`GRACE`); the original mark is never edited.
 - Reason and approving user are stored.
-- Original marks are preserved.
-- Adjusted totals are capped/validated against maximum marks.
+- Grace only applies to `PRESENT` marks and is rejected if negative or if it would push the total above the subject's `maximum_marks` (including existing adjustments).
+- During result calculation, adjustments are added to the original mark and the obtained mark is capped at the maximum.
+- Managed from the frontend **Grace & Corrections** page (`/grace`): select an examination, view original / adjustments / effective marks, apply grace, correct marks, and inspect adjustment + mark history.
 
 ### 6. Grading Management
 - Grading schemes with multiple versions (`DRAFT`, `ACTIVE`, `ARCHIVED`).
@@ -110,6 +111,7 @@ This application addresses those problems with a structured relational schema, m
 - Preserve previous marks in `MarkHistory`.
 - Corrections stored as `MarkAdjustment` (`CORRECTION`).
 - Recalculate and publish a new result version while keeping the previous publication.
+- Available from the Grace & Corrections page (`/grace`) along with adjustment and mark-history views.
 
 ### 10. Audit Logging
 - Records important actions with user, action, entity, old/new data, reason, IP address, and timestamp.
@@ -355,11 +357,18 @@ An absent student is not silently stored as a normal numeric zero. Absent subjec
 ### Grace Marks
 Grace marks are recorded as adjustments rather than overwriting the original mark:
 
-- Original marks preserved.
-- Adjustment amount stored.
-- Reason required.
-- Approving user recorded.
-- Adjusted result validated/capped against configured maximum.
+- **Original marks preserved** — `POST /api/v1/marks/{id}/grace/` only creates a `MarkAdjustment`; `Mark.original_marks` is left unchanged.
+- **Adjustment amount stored** — `adjustment_type = GRACE` and `adjustment_marks` hold the amount.
+- **Reason required** — a non-blank `reason` is required by `GraceMarkSerializer`.
+- **Approving user recorded** — `approved_by` is set to the authenticated user making the request (returned as `approved_by` / `approved_by_username`).
+- **Validated/capped against configured maximum** — only `PRESENT` marks are eligible; negative grace is rejected; the request returns `400` if `original_marks + existing adjustments + grace_marks` exceeds the subject's `maximum_marks` (from `ExaminationSubject`, not a hard-coded 100). During result calculation, all adjustments are summed with the original mark, capped at the subject maximum, and floored at `0`.
+- **Workflow** — the frontend **Grace & Corrections** page (`/grace`) lists marks for the selected examination with original marks, adjustments, and effective marks. Grace, Correct, and History actions open modals with required reason validation, approver display, and API error messages. After grace/correction, any active `PUBLISHED` result for that examination becomes `REQUIRES_RECALCULATION`, so the publication page shows the recalculation control.
+
+Request body:
+
+```json
+{ "grace_marks": "5.00", "reason": "Moderation" }
+```
 
 ### Result Calculation
 ```text
@@ -368,7 +377,7 @@ Subject Percentage = (Obtained Marks / Maximum Marks) × 100
 Overall Percentage = (Total Eligible Obtained Marks / Total Eligible Maximum Marks) × 100
 ```
 
-- Adjustments (grace/corrections) are added to original marks for `PRESENT` subjects and capped at the subject maximum.
+- Adjustments (grace/corrections) are added to original marks for `PRESENT` subjects; obtained marks are capped at the subject maximum and floored at `0`.
 - Percentages are rounded to 2 decimal places (`ROUND_HALF_UP`).
 - Grades are resolved from the selected grading version's ranges.
 - Overall result status is `ABSENT`, `FAIL`, `PASS`, or `INCOMPLETE` depending on the calculated subject states.
@@ -383,10 +392,11 @@ Published results are never silently overwritten:
 
 1. Verify user permissions.
 2. Require a correction reason.
-3. Record the original/new marks in `MarkHistory`.
-4. Store the difference as a `CORRECTION` adjustment.
-5. Recalculate affected results.
-6. Publish as a new `ResultPublication` version, marking the previous publication `SUPERSEDED`.
+3. Record previous/current and updated marks in `MarkHistory`.
+4. Store the difference from the current effective mark (`original + existing adjustments`) as a `CORRECTION` adjustment; `original_marks` is not overwritten.
+5. Mark any active `PUBLISHED` result for the examination as `REQUIRES_RECALCULATION`.
+6. Recalculate affected results.
+7. Publish as a new `ResultPublication` version, marking the previous publication `SUPERSEDED`.
 
 ### Grading Changes
 Grading criteria changes create new `GradingVersion` records. Existing publications keep referencing the grading version used at publish time; new calculations can use a different version.
@@ -783,6 +793,7 @@ The React app is routed with protected routes (`ProtectedRoute`) and guest-only 
 | `/examinations` | Examinations list and creation |
 | `/examinations/:id` | Examination details and subject configuration |
 | `/marks` | Marks entry for an examination’s enrolled students |
+| `/grace` | Grace marks & corrections: apply grace, correct marks, view adjustments and mark history |
 | `/grading` | Grading schemes, versions, and grade ranges |
 | `/results` | Result calculation preview and publication |
 | `/publications` | Published results list |
@@ -828,7 +839,7 @@ Current tests (`backend/tests/test_api_workflow.py`):
 - Profile `GET` and `PATCH /auth/me/`.
 - Unauthenticated access is rejected with `401`.
 - Admin user management (list/create/deactivate) and teacher `403`.
-- Full workflow: create student → enroll → verify list/filter → create examination → add subject → bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks → recalculate as version 2 → audit logs reachable.
+- Full workflow: create student → enroll → verify list/filter → create examination → add subject → bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → audit logs reachable.
 
 Additional manual/API scenarios worth covering as the project grows: transfers, absent/exempted calculations, supplementary attempts, transaction rollback, concurrent publication, and role-restricted operations.
 
