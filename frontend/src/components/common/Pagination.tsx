@@ -11,11 +11,11 @@ export default function Pagination({ count, page, pageSize, onPage }: Props) {
   const total = Math.ceil(count / pageSize)
   if (total <= 1) return null
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">
-      <p className="text-sm text-gray-500">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 py-3 border-t border-gray-100">
+      <p className="text-xs sm:text-sm text-gray-500">
         {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, count)} of {count}
       </p>
-      <div className="flex gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <button
           onClick={() => onPage(page - 1)}
           disabled={page === 1}

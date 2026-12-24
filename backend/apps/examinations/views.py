@@ -1,3 +1,4 @@
+from django.db.models import ProtectedError
 from rest_framework import viewsets, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -42,3 +43,19 @@ class ExaminationSubjectViewSet(viewsets.ModelViewSet):
     serializer_class = ExaminationSubjectSerializer
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ['examination', 'subject']
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        try:
+            instance.delete()
+        except ProtectedError:
+            return Response(
+                {
+                    'detail': (
+                        'Cannot remove this subject because marks have already been '
+                        'entered for it. Remove the related marks first.'
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)

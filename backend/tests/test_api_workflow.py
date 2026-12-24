@@ -272,7 +272,47 @@ def test_full_examination_workflow(api, admin_user, reference_data):
     assert len(resp.json()) == 1
     assert resp.json()[0]["subject_name"] == "Mathematics"
 
+    # An unused examination subject can be removed
+    temp_subject = Subject.objects.create(
+        name="Physics", subject_code="PHY101", description="Temporary subject"
+    )
+    resp = api.post(
+        f"/api/v1/examinations/{exam_id}/subjects/",
+        {
+            "subject": str(temp_subject.id),
+            "maximum_marks": "100.00",
+            "passing_marks": "35.00",
+        },
+        format="json",
+    )
+    assert resp.status_code == 201, resp.content
+    temp_exam_subject_id = resp.json()["id"]
+    resp = api.delete(f"/api/v1/examination-subjects/{temp_exam_subject_id}/")
+    assert resp.status_code == 204, resp.content
+    resp = api.get(f"/api/v1/examinations/{exam_id}/subjects/")
+    assert resp.status_code == 200
+    assert len(resp.json()) == 1
+
     # 5. Enter marks (bulk)
+    # Marks above the configured maximum are rejected
+    resp = api.post(
+        "/api/v1/marks/bulk-entry/",
+        {
+            "marks": [
+                {
+                    "examination_subject": exam_subject_id,
+                    "student": student_id,
+                    "original_marks": "101.00",
+                    "attendance_status": "PRESENT",
+                    "attempt_number": 1,
+                }
+            ]
+        },
+        format="json",
+    )
+    assert resp.status_code == 400, resp.content
+    assert "maximum marks" in resp.json()["detail"].lower()
+
     resp = api.post(
         "/api/v1/marks/bulk-entry/",
         {
@@ -297,6 +337,11 @@ def test_full_examination_workflow(api, admin_user, reference_data):
     resp = api.get(f"/api/v1/marks/?examination_subject__examination={exam_id}")
     assert resp.status_code == 200
     assert resp.json()["count"] == 1
+
+    # A subject with marks already entered cannot be removed
+    resp = api.delete(f"/api/v1/examination-subjects/{exam_subject_id}/")
+    assert resp.status_code == 400, resp.content
+    assert "cannot remove" in resp.json()["detail"].lower()
 
     # 6. Calculate preview
     resp = api.post(

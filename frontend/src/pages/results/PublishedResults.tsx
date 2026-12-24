@@ -28,40 +28,42 @@ export default function PublishedResults() {
           <EmptyState title="No published results" description="Process and publish an examination result." icon={FileCheck} />
         ) : (
           <>
-            <table className="w-full">
-              <thead><tr>
-                <th className="table-header">Examination</th>
-                <th className="table-header">Version</th>
-                <th className="table-header">Grading</th>
-                <th className="table-header">Students</th>
-                <th className="table-header">Published</th>
-                <th className="table-header">Status</th>
-                <th className="table-header">Actions</th>
-              </tr></thead>
-              <tbody>
-                {data.results.map(p => (
-                  <tr key={p.id} className="hover:bg-gray-50">
-                    <td className="table-cell font-medium">{p.examination_name}</td>
-                    <td className="table-cell">v{p.version_number}</td>
-                    <td className="table-cell text-xs">{p.grading_version_name}</td>
-                    <td className="table-cell">{p.student_count}</td>
-                    <td className="table-cell text-xs text-gray-500">
-                      {p.published_at ? new Date(p.published_at).toLocaleString() : '—'}
-                    </td>
-                    <td className="table-cell">
-                      <span className={STATUS_COLORS[p.publication_status] ?? 'badge-gray'}>
-                        {p.publication_status.replace(/_/g,' ')}
-                      </span>
-                    </td>
-                    <td className="table-cell">
-                      <Link to={`/publications/${p.id}`} className="p-1.5 hover:bg-blue-50 rounded text-blue-600 inline-flex">
-                        <Eye className="w-4 h-4" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px]">
+                <thead><tr>
+                  <th className="table-header">Examination</th>
+                  <th className="table-header">Version</th>
+                  <th className="table-header">Grading</th>
+                  <th className="table-header">Students</th>
+                  <th className="table-header">Published</th>
+                  <th className="table-header">Status</th>
+                  <th className="table-header">Actions</th>
+                </tr></thead>
+                <tbody>
+                  {data.results.map(p => (
+                    <tr key={p.id} className="hover:bg-gray-50">
+                      <td className="table-cell font-medium">{p.examination_name}</td>
+                      <td className="table-cell">v{p.version_number}</td>
+                      <td className="table-cell text-xs">{p.grading_version_name}</td>
+                      <td className="table-cell">{p.student_count}</td>
+                      <td className="table-cell text-xs text-gray-500">
+                        {p.published_at ? new Date(p.published_at).toLocaleString() : '—'}
+                      </td>
+                      <td className="table-cell">
+                        <span className={STATUS_COLORS[p.publication_status] ?? 'badge-gray'}>
+                          {p.publication_status.replace(/_/g,' ')}
+                        </span>
+                      </td>
+                      <td className="table-cell">
+                        <Link to={`/publications/${p.id}`} className="p-1.5 hover:bg-blue-50 rounded text-blue-600 inline-flex">
+                          <Eye className="w-4 h-4" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination count={data.count} page={page} pageSize={20} onPage={setPage} />
           </>
         )}

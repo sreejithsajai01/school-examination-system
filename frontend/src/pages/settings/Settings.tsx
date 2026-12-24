@@ -54,14 +54,14 @@ export default function Settings() {
 
   return (
     <div className="space-y-5 max-w-2xl">
-      <div className="card p-6">
+      <div className="card p-4 sm:p-6">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center">
-            <UserCircle className="w-8 h-8 text-blue-600" />
+          <div className="w-12 h-12 sm:w-14 sm:h-14 bg-blue-50 rounded-2xl flex items-center justify-center flex-shrink-0">
+            <UserCircle className="w-7 h-7 sm:w-8 sm:h-8 text-blue-600" />
           </div>
-          <div>
-            <h2 className="text-lg font-bold text-gray-900">{user.full_name || user.username}</h2>
-            <p className="text-sm text-gray-500">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-gray-900 break-words">{user.full_name || user.username}</h2>
+            <p className="text-sm text-gray-500 break-words">
               {user.username} &nbsp;·&nbsp; <span className="badge-blue">{user.role}</span>
             </p>
           </div>
@@ -87,7 +87,7 @@ export default function Settings() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
               <input value={user.username} disabled className="input-field bg-gray-50 text-gray-500" />

@@ -32,9 +32,9 @@ export default function ResultProcessing() {
 
   return (
     <div className="space-y-5">
-      <div className="card p-5 space-y-4">
+      <div className="card p-4 sm:p-5 space-y-4">
         <h3 className="font-semibold text-gray-900">Configure Result Calculation</h3>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Examination</label>
             <select value={examId} onChange={e => setExamId(e.target.value)} className="input-field">
@@ -52,11 +52,11 @@ export default function ResultProcessing() {
             </select>
           </div>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <button
             onClick={() => calcMut.mutate()}
             disabled={!examId || !versionId || calcMut.isPending}
-            className="btn-secondary flex items-center gap-2"
+            className="btn-secondary flex items-center justify-center gap-2"
           >
             <Play className="w-4 h-4" />
             {calcMut.isPending ? 'Calculating…' : 'Preview Results'}
@@ -65,7 +65,7 @@ export default function ResultProcessing() {
             <button
               onClick={() => publishMut.mutate()}
               disabled={publishMut.isPending || published}
-              className="btn-primary flex items-center gap-2"
+              className="btn-primary flex items-center justify-center gap-2"
             >
               <Send className="w-4 h-4" />
               {publishMut.isPending ? 'Publishing…' : published ? '✓ Published' : 'Publish Results'}
@@ -78,33 +78,35 @@ export default function ResultProcessing() {
 
       {preview.length > 0 && (
         <div className="card">
-          <div className="px-5 py-4 border-b border-gray-100">
+          <div className="px-4 sm:px-5 py-4 border-b border-gray-100">
             <h3 className="font-semibold text-gray-900">Preview — {preview.length} student results</h3>
           </div>
-          <table className="w-full">
-            <thead><tr>
-              <th className="table-header">Student</th>
-              <th className="table-header">Obtained</th>
-              <th className="table-header">Maximum</th>
-              <th className="table-header">Percentage</th>
-              <th className="table-header">Grade</th>
-              <th className="table-header">Status</th>
-            </tr></thead>
-            <tbody>
-              {(preview as Array<{ student_id: string; total_obtained: string; total_maximum: string; percentage: string; overall_grade: string; result_status: string }>).map((r, i) => (
-                <tr key={i} className="hover:bg-gray-50">
-                  <td className="table-cell font-mono text-xs">{r.student_id.slice(0, 8)}…</td>
-                  <td className="table-cell">{r.total_obtained}</td>
-                  <td className="table-cell">{r.total_maximum}</td>
-                  <td className="table-cell font-medium">{r.percentage}%</td>
-                  <td className="table-cell"><span className="badge-blue font-bold">{r.overall_grade}</span></td>
-                  <td className="table-cell">
-                    <span className={r.result_status === 'PASS' ? 'badge-green' : 'badge-red'}>{r.result_status}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px]">
+              <thead><tr>
+                <th className="table-header">Student</th>
+                <th className="table-header">Obtained</th>
+                <th className="table-header">Maximum</th>
+                <th className="table-header">Percentage</th>
+                <th className="table-header">Grade</th>
+                <th className="table-header">Status</th>
+              </tr></thead>
+              <tbody>
+                {(preview as Array<{ student_id: string; total_obtained: string; total_maximum: string; percentage: string; overall_grade: string; result_status: string }>).map((r, i) => (
+                  <tr key={i} className="hover:bg-gray-50">
+                    <td className="table-cell font-mono text-xs">{r.student_id.slice(0, 8)}…</td>
+                    <td className="table-cell">{r.total_obtained}</td>
+                    <td className="table-cell">{r.total_maximum}</td>
+                    <td className="table-cell font-medium">{r.percentage}%</td>
+                    <td className="table-cell"><span className="badge-blue font-bold">{r.overall_grade}</span></td>
+                    <td className="table-cell">
+                      <span className={r.result_status === 'PASS' ? 'badge-green' : 'badge-red'}>{r.result_status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

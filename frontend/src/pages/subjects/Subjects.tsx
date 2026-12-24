@@ -33,16 +33,16 @@ export default function Subjects() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex gap-1 bg-white border border-gray-200 rounded-xl p-1">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex gap-1 bg-white border border-gray-200 rounded-xl p-1 overflow-x-auto max-w-full">
           {(['subjects', 'assignments'] as const).map(t => (
             <button key={t} onClick={() => setTab(t)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab === t ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${tab === t ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
               {t === 'subjects' ? 'Subjects' : 'Class Assignments'}
             </button>
           ))}
         </div>
-        <button onClick={() => tab === 'subjects' ? setShowAdd(true) : setShowAssign(true)} className="btn-primary flex items-center gap-2">
+        <button onClick={() => tab === 'subjects' ? setShowAdd(true) : setShowAssign(true)} className="btn-primary flex items-center justify-center gap-2 whitespace-nowrap self-start sm:self-auto">
           <Plus className="w-4 h-4" /> {tab === 'subjects' ? 'Add Subject' : 'Assign to Class'}
         </button>
       </div>
@@ -50,22 +50,24 @@ export default function Subjects() {
       {tab === 'subjects' && (
         <div className="card">
           {!data?.results?.length ? <EmptyState title="No subjects" icon={BookOpen} /> : (
-            <table className="w-full">
-              <thead><tr>
-                <th className="table-header">Code</th>
-                <th className="table-header">Name</th>
-                <th className="table-header">Description</th>
-              </tr></thead>
-              <tbody>
-                {data.results.map(s => (
-                  <tr key={s.id} className="hover:bg-gray-50">
-                    <td className="table-cell font-mono text-xs">{s.subject_code}</td>
-                    <td className="table-cell font-medium">{s.name}</td>
-                    <td className="table-cell text-gray-500">{s.description || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px]">
+                <thead><tr>
+                  <th className="table-header">Code</th>
+                  <th className="table-header">Name</th>
+                  <th className="table-header">Description</th>
+                </tr></thead>
+                <tbody>
+                  {data.results.map(s => (
+                    <tr key={s.id} className="hover:bg-gray-50">
+                      <td className="table-cell font-mono text-xs">{s.subject_code}</td>
+                      <td className="table-cell font-medium">{s.name}</td>
+                      <td className="table-cell text-gray-500">{s.description || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}
@@ -73,20 +75,22 @@ export default function Subjects() {
       {tab === 'assignments' && (
         <div className="card">
           {!classSubjects?.results?.length ? <EmptyState title="No assignments" icon={BookOpen} /> : (
-            <table className="w-full">
-              <thead><tr>
-                <th className="table-header">Class</th>
-                <th className="table-header">Subject</th>
-              </tr></thead>
-              <tbody>
-                {classSubjects.results.map(cs => (
-                  <tr key={cs.id} className="hover:bg-gray-50">
-                    <td className="table-cell">{cs.class_name || cs.academic_class}</td>
-                    <td className="table-cell font-medium">{cs.subject_name || cs.subject}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px]">
+                <thead><tr>
+                  <th className="table-header">Class</th>
+                  <th className="table-header">Subject</th>
+                </tr></thead>
+                <tbody>
+                  {classSubjects.results.map(cs => (
+                    <tr key={cs.id} className="hover:bg-gray-50">
+                      <td className="table-cell">{cs.class_name || cs.academic_class}</td>
+                      <td className="table-cell font-medium">{cs.subject_name || cs.subject}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}
@@ -99,7 +103,7 @@ export default function Subjects() {
             <input {...rs('subject_code', { required: true })} className="input-field" /></div>
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
             <textarea {...rs('description')} className="input-field" rows={2} /></div>
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
             <button type="button" onClick={() => setShowAdd(false)} className="btn-secondary">Cancel</button>
             <button type="submit" disabled={createMut.isPending} className="btn-primary">Create</button>
           </div>
@@ -118,7 +122,7 @@ export default function Subjects() {
               <option value="">Select subject</option>
               {data?.results?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select></div>
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
             <button type="button" onClick={() => setShowAssign(false)} className="btn-secondary">Cancel</button>
             <button type="submit" disabled={assignMut.isPending} className="btn-primary">Assign</button>
           </div>

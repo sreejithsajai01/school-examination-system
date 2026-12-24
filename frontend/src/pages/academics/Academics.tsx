@@ -34,26 +34,28 @@ function AcademicYearsTab() {
         {!data?.results?.length ? (
           <EmptyState title="No academic years" description="Create your first academic year." icon={Calendar} />
         ) : (
-          <table className="w-full">
-            <thead><tr>
-              <th className="table-header">Name</th>
-              <th className="table-header">Start</th>
-              <th className="table-header">End</th>
-              <th className="table-header">Status</th>
-            </tr></thead>
-            <tbody>
-              {data.results.map(y => (
-                <tr key={y.id} className="hover:bg-gray-50">
-                  <td className="table-cell font-medium">{y.name}</td>
-                  <td className="table-cell">{y.start_date}</td>
-                  <td className="table-cell">{y.end_date}</td>
-                  <td className="table-cell">
-                    <span className={y.status === 'ACTIVE' ? 'badge-green' : 'badge-gray'}>{y.status}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px]">
+              <thead><tr>
+                <th className="table-header">Name</th>
+                <th className="table-header">Start</th>
+                <th className="table-header">End</th>
+                <th className="table-header">Status</th>
+              </tr></thead>
+              <tbody>
+                {data.results.map(y => (
+                  <tr key={y.id} className="hover:bg-gray-50">
+                    <td className="table-cell font-medium">{y.name}</td>
+                    <td className="table-cell">{y.start_date}</td>
+                    <td className="table-cell">{y.end_date}</td>
+                    <td className="table-cell">
+                      <span className={y.status === 'ACTIVE' ? 'badge-green' : 'badge-gray'}>{y.status}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
       <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Academic Year">
@@ -62,7 +64,7 @@ function AcademicYearsTab() {
             <label className="block text-sm font-medium text-gray-700 mb-1">Name (e.g. 2024-2025)</label>
             <input {...register('name', { required: true })} className="input-field" placeholder="2024-2025" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
               <input type="date" {...register('start_date', { required: true })} className="input-field" />
@@ -106,17 +108,19 @@ function ClassesTab() {
         {!data?.results?.length ? (
           <EmptyState title="No classes" description="Create your first class." icon={Building2} />
         ) : (
-          <table className="w-full">
-            <thead><tr><th className="table-header">Class Name</th><th className="table-header">Created</th></tr></thead>
-            <tbody>
-              {data.results.map(c => (
-                <tr key={c.id} className="hover:bg-gray-50">
-                  <td className="table-cell font-medium">{c.name}</td>
-                  <td className="table-cell text-gray-400">{new Date(c.created_at).toLocaleDateString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px]">
+              <thead><tr><th className="table-header">Class Name</th><th className="table-header">Created</th></tr></thead>
+              <tbody>
+                {data.results.map(c => (
+                  <tr key={c.id} className="hover:bg-gray-50">
+                    <td className="table-cell font-medium">{c.name}</td>
+                    <td className="table-cell text-gray-400">{new Date(c.created_at).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
       <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Class">
@@ -158,20 +162,22 @@ function SectionsTab() {
         {!data?.results?.length ? (
           <EmptyState title="No sections" description="Create sections for your classes." icon={Layers} />
         ) : (
-          <table className="w-full">
-            <thead><tr>
-              <th className="table-header">Class</th>
-              <th className="table-header">Section</th>
-            </tr></thead>
-            <tbody>
-              {data.results.map(s => (
-                <tr key={s.id} className="hover:bg-gray-50">
-                  <td className="table-cell">{(s as { academic_class_name?: string }).academic_class_name ?? s.academic_class}</td>
-                  <td className="table-cell font-medium">{s.name}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[420px]">
+              <thead><tr>
+                <th className="table-header">Class</th>
+                <th className="table-header">Section</th>
+              </tr></thead>
+              <tbody>
+                {data.results.map(s => (
+                  <tr key={s.id} className="hover:bg-gray-50">
+                    <td className="table-cell">{(s as { academic_class_name?: string }).academic_class_name ?? s.academic_class}</td>
+                    <td className="table-cell font-medium">{s.name}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
       <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Section">
@@ -206,12 +212,12 @@ export default function Academics() {
   ] as const
   return (
     <div className="space-y-4">
-      <div className="flex gap-1 bg-white border border-gray-200 rounded-xl p-1 max-w-fit">
+      <div className="flex gap-1 bg-white border border-gray-200 rounded-xl p-1 overflow-x-auto max-w-full">
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 ${
               tab === key ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'
             }`}
           >

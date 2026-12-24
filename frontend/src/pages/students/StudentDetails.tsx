@@ -26,18 +26,18 @@ export default function StudentDetails() {
         <ArrowLeft className="w-4 h-4" /> Back to Students
       </Link>
 
-      <div className="card p-6">
+      <div className="card p-4 sm:p-6">
         <div className="flex items-center gap-4 mb-6">
-          <div className="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center">
+          <div className="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0">
             <User className="w-7 h-7 text-blue-600" />
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">{student.full_name}</h2>
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-gray-900 break-words">{student.full_name}</h2>
             <p className="text-sm text-gray-500">{student.admission_number}</p>
             <span className={student.status === 'ACTIVE' ? 'badge-green' : 'badge-gray'}>{student.status}</span>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
           {[
             ['Date of Birth', student.date_of_birth],
             ['Gender', student.gender],
@@ -53,40 +53,42 @@ export default function StudentDetails() {
       </div>
 
       <div className="card">
-        <div className="px-5 py-4 border-b border-gray-100">
+        <div className="px-4 sm:px-5 py-4 border-b border-gray-100">
           <h3 className="font-semibold text-gray-900">Enrollment History</h3>
         </div>
         {!enrollments?.length ? (
           <p className="p-6 text-sm text-gray-400 text-center">No enrollment records</p>
         ) : (
-          <table className="w-full">
-            <thead>
-              <tr>
-                <th className="table-header">Academic Year</th>
-                <th className="table-header">Class</th>
-                <th className="table-header">Section</th>
-                <th className="table-header">Start</th>
-                <th className="table-header">End</th>
-                <th className="table-header">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {enrollments.map(e => (
-                <tr key={e.id} className="hover:bg-gray-50">
-                  <td className="table-cell">{e.academic_year_name}</td>
-                  <td className="table-cell">{e.class_name}</td>
-                  <td className="table-cell">{e.section_name}</td>
-                  <td className="table-cell">{e.start_date}</td>
-                  <td className="table-cell">{e.end_date ?? '—'}</td>
-                  <td className="table-cell">
-                    <span className={e.enrollment_status === 'ACTIVE' ? 'badge-green' : 'badge-gray'}>
-                      {e.enrollment_status}
-                    </span>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px]">
+              <thead>
+                <tr>
+                  <th className="table-header">Academic Year</th>
+                  <th className="table-header">Class</th>
+                  <th className="table-header">Section</th>
+                  <th className="table-header">Start</th>
+                  <th className="table-header">End</th>
+                  <th className="table-header">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {enrollments.map(e => (
+                  <tr key={e.id} className="hover:bg-gray-50">
+                    <td className="table-cell">{e.academic_year_name}</td>
+                    <td className="table-cell">{e.class_name}</td>
+                    <td className="table-cell">{e.section_name}</td>
+                    <td className="table-cell">{e.start_date}</td>
+                    <td className="table-cell">{e.end_date ?? '—'}</td>
+                    <td className="table-cell">
+                      <span className={e.enrollment_status === 'ACTIVE' ? 'badge-green' : 'badge-gray'}>
+                        {e.enrollment_status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

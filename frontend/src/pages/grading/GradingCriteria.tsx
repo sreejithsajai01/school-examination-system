@@ -51,9 +51,9 @@ export default function GradingCriteria() {
     <div className="space-y-5">
       {/* Schemes */}
       <div className="card">
-        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-4 border-b border-gray-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="font-semibold text-gray-900">Grading Schemes</h2>
-          <button onClick={() => setShowScheme(true)} className="btn-primary flex items-center gap-2">
+          <button onClick={() => setShowScheme(true)} className="btn-primary flex items-center gap-2 whitespace-nowrap self-start sm:self-auto">
             <Plus className="w-4 h-4" /> New Scheme
           </button>
         </div>
@@ -64,7 +64,7 @@ export default function GradingCriteria() {
             {schemes.results.map(s => (
               <div
                 key={s.id}
-                className={`px-5 py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50 ${selectedScheme === s.id ? 'bg-blue-50' : ''}`}
+                className={`px-4 sm:px-5 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50 ${selectedScheme === s.id ? 'bg-blue-50' : ''}`}
                 onClick={() => { setSelectedScheme(s.id); setSelectedVersion('') }}
               >
                 <div>
@@ -81,9 +81,9 @@ export default function GradingCriteria() {
       {/* Versions */}
       {selectedScheme && (
         <div className="card">
-          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-4 border-b border-gray-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="font-semibold text-gray-900">Grading Versions</h2>
-            <button onClick={() => setShowVersion(true)} className="btn-primary flex items-center gap-2">
+            <button onClick={() => setShowVersion(true)} className="btn-primary flex items-center gap-2 whitespace-nowrap self-start sm:self-auto">
               <Plus className="w-4 h-4" /> New Version
             </button>
           </div>
@@ -94,7 +94,7 @@ export default function GradingCriteria() {
               {versions.map(v => (
                 <div
                   key={v.id}
-                  className={`px-5 py-3 flex items-center justify-between cursor-pointer hover:bg-gray-50 ${selectedVersion === v.id ? 'bg-blue-50' : ''}`}
+                  className={`px-4 sm:px-5 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50 ${selectedVersion === v.id ? 'bg-blue-50' : ''}`}
                   onClick={() => setSelectedVersion(v.id)}
                 >
                   <span className="text-sm font-medium">Version {v.version_number}</span>
@@ -109,33 +109,35 @@ export default function GradingCriteria() {
       {/* Grade Ranges */}
       {selectedVersion && (
         <div className="card">
-          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-4 border-b border-gray-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h2 className="font-semibold text-gray-900">Grade Ranges</h2>
-            <button onClick={() => setShowRange(true)} className="btn-primary flex items-center gap-2">
+            <button onClick={() => setShowRange(true)} className="btn-primary flex items-center gap-2 whitespace-nowrap self-start sm:self-auto">
               <Plus className="w-4 h-4" /> Add Range
             </button>
           </div>
           {!ranges?.length ? (
             <EmptyState title="No grade ranges" description="Add grade ranges for this version." icon={Award} />
           ) : (
-            <table className="w-full">
-              <thead><tr>
-                <th className="table-header">Grade</th>
-                <th className="table-header">Min %</th>
-                <th className="table-header">Max %</th>
-                <th className="table-header">Description</th>
-              </tr></thead>
-              <tbody>
-                {ranges.map(r => (
-                  <tr key={r.id} className="hover:bg-gray-50">
-                    <td className="table-cell"><span className="badge-blue font-bold">{r.grade}</span></td>
-                    <td className="table-cell">{r.minimum_percentage}%</td>
-                    <td className="table-cell">{r.maximum_percentage}%</td>
-                    <td className="table-cell text-gray-500">{r.description}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px]">
+                <thead><tr>
+                  <th className="table-header">Grade</th>
+                  <th className="table-header">Min %</th>
+                  <th className="table-header">Max %</th>
+                  <th className="table-header">Description</th>
+                </tr></thead>
+                <tbody>
+                  {ranges.map(r => (
+                    <tr key={r.id} className="hover:bg-gray-50">
+                      <td className="table-cell"><span className="badge-blue font-bold">{r.grade}</span></td>
+                      <td className="table-cell">{r.minimum_percentage}%</td>
+                      <td className="table-cell">{r.maximum_percentage}%</td>
+                      <td className="table-cell text-gray-500">{r.description}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}
@@ -147,7 +149,7 @@ export default function GradingCriteria() {
             <input {...rs('name', { required: true })} className="input-field" /></div>
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
             <textarea {...rs('description')} className="input-field" rows={2} /></div>
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
             <button type="button" onClick={() => setShowScheme(false)} className="btn-secondary">Cancel</button>
             <button type="submit" disabled={schemeMut.isPending} className="btn-primary">Create</button>
           </div>
@@ -163,7 +165,7 @@ export default function GradingCriteria() {
               <option value="DRAFT">Draft</option>
               <option value="ACTIVE">Active</option>
             </select></div>
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
             <button type="button" onClick={() => setShowVersion(false)} className="btn-secondary">Cancel</button>
             <button type="submit" disabled={versionMut.isPending} className="btn-primary">Create</button>
           </div>
@@ -172,7 +174,7 @@ export default function GradingCriteria() {
 
       <Modal open={showRange} onClose={() => setShowRange(false)} title="Add Grade Range">
         <form onSubmit={hr(d => rangeMut.mutate(d))} className="space-y-4">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div><label className="block text-sm font-medium text-gray-700 mb-1">Grade</label>
               <input {...rr('grade', { required: true })} className="input-field" placeholder="A+" /></div>
             <div><label className="block text-sm font-medium text-gray-700 mb-1">Min %</label>
@@ -182,7 +184,7 @@ export default function GradingCriteria() {
           </div>
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
             <input {...rr('description')} className="input-field" placeholder="e.g. Outstanding" /></div>
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
             <button type="button" onClick={() => setShowRange(false)} className="btn-secondary">Cancel</button>
             <button type="submit" disabled={rangeMut.isPending} className="btn-primary">Add</button>
           </div>

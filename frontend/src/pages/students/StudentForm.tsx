@@ -63,7 +63,7 @@ export default function StudentForm({ student, onSuccess, onCancel }: Props) {
           Failed to save student. Check the data and try again.
         </div>
       )}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field label="Admission Number" name="admission_number" />
         <Field label="Date of Birth" name="date_of_birth" type="date" />
         <Field label="First Name" name="first_name" />

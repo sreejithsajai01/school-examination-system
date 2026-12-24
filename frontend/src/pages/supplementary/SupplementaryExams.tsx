@@ -22,9 +22,9 @@ export default function SupplementaryExams() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h2 className="text-lg font-semibold text-gray-900">Supplementary Examinations</h2>
-        <button onClick={() => setShowCreate(true)} className="btn-primary flex items-center gap-2">
+        <button onClick={() => setShowCreate(true)} className="btn-primary flex items-center justify-center gap-2 self-start sm:self-auto">
           <Plus className="w-4 h-4" /> Link Supplementary Exam
         </button>
       </div>
@@ -32,24 +32,26 @@ export default function SupplementaryExams() {
         {!(data as { results?: unknown[] })?.results?.length ? (
           <EmptyState title="No supplementary exams" description="Link a supplementary exam to an original." icon={RefreshCw} />
         ) : (
-          <table className="w-full">
-            <thead><tr>
-              <th className="table-header">Original Examination</th>
-              <th className="table-header">Supplementary Examination</th>
-              <th className="table-header">Created</th>
-            </tr></thead>
-            <tbody>
-              {((data as { results?: Array<{ id: string; original_examination: string; supplementary_examination: string; created_at: string }> })?.results ?? []).map(s => (
-                <tr key={s.id} className="hover:bg-gray-50">
-                  <td className="table-cell">{s.original_examination}</td>
-                  <td className="table-cell">{s.supplementary_examination}</td>
-                  <td className="table-cell text-xs text-gray-500">
-                    {new Date(s.created_at).toLocaleDateString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px]">
+              <thead><tr>
+                <th className="table-header">Original Examination</th>
+                <th className="table-header">Supplementary Examination</th>
+                <th className="table-header">Created</th>
+              </tr></thead>
+              <tbody>
+                {((data as { results?: Array<{ id: string; original_examination: string; supplementary_examination: string; created_at: string }> })?.results ?? []).map(s => (
+                  <tr key={s.id} className="hover:bg-gray-50">
+                    <td className="table-cell">{s.original_examination}</td>
+                    <td className="table-cell">{s.supplementary_examination}</td>
+                    <td className="table-cell text-xs text-gray-500">
+                      {new Date(s.created_at).toLocaleDateString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Link Supplementary Exam">
@@ -68,7 +70,7 @@ export default function SupplementaryExams() {
               {exams?.results?.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
             </select>
           </div>
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
             <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary">Cancel</button>
             <button type="submit" disabled={createMut.isPending} className="btn-primary">Link</button>
           </div>

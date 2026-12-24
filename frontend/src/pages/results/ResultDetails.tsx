@@ -50,10 +50,10 @@ export default function ResultDetails() {
         <ArrowLeft className="w-4 h-4" /> Back to Publications
       </Link>
 
-      <div className="card p-6">
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">{pub.examination_name}</h2>
+      <div className="card p-4 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-gray-900 break-words">{pub.examination_name}</h2>
             <p className="text-sm text-gray-500 mt-1">
               Version {pub.version_number} · Grading: {pub.grading_version_name}
             </p>
@@ -63,76 +63,85 @@ export default function ResultDetails() {
               </p>
             )}
           </div>
-          <span className={STATUS[pub.publication_status] ?? 'badge-gray'}>
+          <span className={`${STATUS[pub.publication_status] ?? 'badge-gray'} self-start`}>
             {pub.publication_status.replace(/_/g, ' ')}
           </span>
         </div>
 
         {pub.publication_status === 'REQUIRES_RECALCULATION' && (
-          <div className="mt-4 flex items-end gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
-            <div className="flex-1">
+          <div className="mt-4 flex flex-col sm:flex-row sm:items-end gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+            <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-amber-900">Recalculation Required</p>
               <p className="text-xs text-amber-700 mt-0.5">Marks were corrected. Select grading version and recalculate.</p>
             </div>
-            <select
-              value={recalcVersionId}
-              onChange={e => setRecalcVersionId(e.target.value)}
-              className="input-field w-44"
-            >
-              <option value="">Select version…</option>
-              {versions?.map(v => <option key={v.id} value={v.id}>v{v.version_number}</option>)}
-            </select>
-            <button
-              onClick={() => recalcMut.mutate()}
-              disabled={!recalcVersionId || recalcMut.isPending}
-              className="btn-primary flex items-center gap-2"
-            >
-              <RefreshCw className="w-4 h-4" />
-              {recalcMut.isPending ? 'Recalculating…' : 'Recalculate'}
-            </button>
+            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+              <select
+                value={recalcVersionId}
+                onChange={e => setRecalcVersionId(e.target.value)}
+                className="input-field w-full sm:w-44"
+              >
+                <option value="">Select version…</option>
+                {versions?.map(v => <option key={v.id} value={v.id}>v{v.version_number}</option>)}
+              </select>
+              <button
+                onClick={() => recalcMut.mutate()}
+                disabled={!recalcVersionId || recalcMut.isPending}
+                className="btn-primary flex items-center justify-center gap-2 whitespace-nowrap"
+              >
+                <RefreshCw className="w-4 h-4" />
+                {recalcMut.isPending ? 'Recalculating…' : 'Recalculate'}
+              </button>
+            </div>
+          </div>
+        )}
+        {recalcMut.isError && (
+          <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+            Recalculation failed. Select an active grading version with valid grade ranges and try again.
           </div>
         )}
       </div>
 
       <div className="card">
-        <div className="px-5 py-4 border-b border-gray-100">
+        <div className="px-4 sm:px-5 py-4 border-b border-gray-100">
           <h3 className="font-semibold text-gray-900">Student Results ({studentResults?.length ?? 0})</h3>
         </div>
         {!studentResults?.length ? (
           <div className="p-8 text-center text-sm text-gray-400">No student results</div>
         ) : (
-          <table className="w-full">
-            <thead>
-              <tr>
-                <th className="table-header">Admission No.</th>
-                <th className="table-header">Student</th>
-                <th className="table-header">Obtained</th>
-                <th className="table-header">Maximum</th>
-                <th className="table-header">Percentage</th>
-                <th className="table-header">Grade</th>
-                <th className="table-header">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {studentResults.map(r => (
-                <tr key={r.id} className="hover:bg-gray-50">
-                  <td className="table-cell font-mono text-xs">{r.admission_number}</td>
-                  <td className="table-cell font-medium">{r.student_name}</td>
-                  <td className="table-cell">{r.total_marks}</td>
-                  <td className="table-cell">{r.maximum_marks}</td>
-                  <td className="table-cell font-semibold">{r.percentage}%</td>
-                  <td className="table-cell">
-                    <span className="badge-blue font-bold">{r.overall_grade}</span>
-                  </td>
-                  <td className="table-cell">
-                    <span className={r.result_status === 'PASS' ? 'badge-green' : 'badge-red'}>
-                      {r.result_status}
-                    </span>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px]">
+              <thead>
+                <tr>
+                  <th className="table-header">Admission No.</th>
+                  <th className="table-header">Student</th>
+                  <th className="table-header">Obtained</th>
+                  <th className="table-header">Maximum</th>
+                  <th className="table-header">Percentage</th>
+                  <th className="table-header">Grade</th>
+                  <th className="table-header">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {studentResults.map(r => (
+                  <tr key={r.id} className="hover:bg-gray-50">
+                    <td className="table-cell font-mono text-xs">{r.admission_number}</td>
+                    <td className="table-cell font-medium">{r.student_name}</td>
+                    <td className="table-cell">{r.total_marks}</td>
+                    <td className="table-cell">{r.maximum_marks}</td>
+                    <td className="table-cell font-semibold">{r.percentage}%</td>
+                    <td className="table-cell">
+                      <span className="badge-blue font-bold">{r.overall_grade}</span>
+                    </td>
+                    <td className="table-cell">
+                      <span className={r.result_status === 'PASS' ? 'badge-green' : 'badge-red'}>
+                        {r.result_status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

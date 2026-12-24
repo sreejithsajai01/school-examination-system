@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import type { AxiosError } from 'axios'
 import { Plus, Eye, ClipboardList } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { examService } from '../../services/examService'
@@ -12,6 +13,11 @@ import { useForm } from 'react-hook-form'
 const STATUS_COLORS: Record<string, string> = {
   DRAFT: 'badge-gray', SCHEDULED: 'badge-blue', ONGOING: 'badge-yellow',
   COMPLETED: 'badge-green', PUBLISHED: 'badge-green',
+}
+
+function apiErrorMessage(err: unknown, fallback: string): string {
+  const error = err as AxiosError<{ detail?: string; message?: string }>
+  return error?.response?.data?.detail || error?.response?.data?.message || fallback
 }
 
 export default function ExamList() {
@@ -40,9 +46,9 @@ export default function ExamList() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h2 className="text-lg font-semibold text-gray-900">Examinations ({data?.count ?? 0})</h2>
-        <button onClick={() => setShowCreate(true)} className="btn-primary flex items-center gap-2">
+        <button onClick={() => setShowCreate(true)} className="btn-primary flex items-center justify-center gap-2 self-start sm:self-auto">
           <Plus className="w-4 h-4" /> Create Examination
         </button>
       </div>
@@ -52,34 +58,36 @@ export default function ExamList() {
           <EmptyState title="No examinations" description="Create your first examination." icon={ClipboardList} />
         ) : (
           <>
-            <table className="w-full">
-              <thead><tr>
-                <th className="table-header">Name</th>
-                <th className="table-header">Type</th>
-                <th className="table-header">Start</th>
-                <th className="table-header">End</th>
-                <th className="table-header">Status</th>
-                <th className="table-header">Actions</th>
-              </tr></thead>
-              <tbody>
-                {data.results.map(e => (
-                  <tr key={e.id} className="hover:bg-gray-50">
-                    <td className="table-cell font-medium">{e.name}</td>
-                    <td className="table-cell">{e.examination_type.replace(/_/g, ' ')}</td>
-                    <td className="table-cell">{e.start_date}</td>
-                    <td className="table-cell">{e.end_date}</td>
-                    <td className="table-cell">
-                      <span className={STATUS_COLORS[e.status] ?? 'badge-gray'}>{e.status}</span>
-                    </td>
-                    <td className="table-cell">
-                      <Link to={`/examinations/${e.id}`} className="p-1.5 hover:bg-blue-50 rounded text-blue-600 inline-flex">
-                        <Eye className="w-4 h-4" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px]">
+                <thead><tr>
+                  <th className="table-header">Name</th>
+                  <th className="table-header">Type</th>
+                  <th className="table-header">Start</th>
+                  <th className="table-header">End</th>
+                  <th className="table-header">Status</th>
+                  <th className="table-header">Actions</th>
+                </tr></thead>
+                <tbody>
+                  {data.results.map(e => (
+                    <tr key={e.id} className="hover:bg-gray-50">
+                      <td className="table-cell font-medium">{e.name}</td>
+                      <td className="table-cell">{e.examination_type.replace(/_/g, ' ')}</td>
+                      <td className="table-cell">{e.start_date}</td>
+                      <td className="table-cell">{e.end_date}</td>
+                      <td className="table-cell">
+                        <span className={STATUS_COLORS[e.status] ?? 'badge-gray'}>{e.status}</span>
+                      </td>
+                      <td className="table-cell">
+                        <Link to={`/examinations/${e.id}`} className="p-1.5 hover:bg-blue-50 rounded text-blue-600 inline-flex">
+                          <Eye className="w-4 h-4" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <Pagination count={data.count} page={page} pageSize={20} onPage={setPage} />
           </>
         )}
@@ -87,12 +95,12 @@ export default function ExamList() {
 
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create Examination" size="lg">
         <form onSubmit={handleSubmit(d => createMut.mutate(d as Parameters<typeof examService.create>[0]))} className="space-y-4">
-          {createMut.isError && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">Failed to create examination.</div>}
+          {createMut.isError && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{apiErrorMessage(createMut.error, 'Failed to create examination.')}</div>}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Examination Name</label>
             <input {...register('name', { required: true })} className="input-field" placeholder="e.g. First Term Examination 2024" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year</label>
               <select {...register('academic_year', { required: true })} className="input-field">
@@ -125,7 +133,7 @@ export default function ExamList() {
               <input type="date" {...register('end_date', { required: true })} className="input-field" />
             </div>
           </div>
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
             <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary">Cancel</button>
             <button type="submit" disabled={createMut.isPending} className="btn-primary">
               {createMut.isPending ? 'Creating…' : 'Create Examination'}

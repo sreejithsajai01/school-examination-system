@@ -70,13 +70,14 @@ This application addresses those problems with a structured relational schema, m
 
 ### 3. Examination Management
 - Create examinations per academic year and class.
-- Assign subjects to examinations.
+- Assign subjects to examinations, and remove unused examination subjects.
 - Independent `maximum_marks` and `passing_marks` per examination subject.
 - Examination status tracking and subject count.
 
 ### 4. Marks Management
 - Subject-wise mark entry and bulk mark entry.
 - Attendance stored separately from numeric marks.
+- Marks above the configured subject maximum are blocked in the Marks Entry UI (input is clamped to the maximum with an inline warning) and rejected server-side with `400`.
 - Server-side validation against maximum marks.
 - Mark history for updates and corrections.
 - Grace marks and corrections stored as adjustments.
@@ -727,7 +728,7 @@ Authorization: Bearer <ACCESS_TOKEN>
 | Subjects | `GET/POST /api/v1/subjects/`, `.../{id}/` |
 | Class subjects | `GET/POST /api/v1/class-subjects/`, `.../{id}/` |
 | Examinations | `GET/POST /api/v1/examinations/`, `.../{id}/` |
-| Examination subjects | `GET/POST /api/v1/examinations/{id}/subjects/`; `GET/POST /api/v1/examination-subjects/` |
+| Examination subjects | `GET/POST /api/v1/examinations/{id}/subjects/`; `GET/POST /api/v1/examination-subjects/`; `DELETE /api/v1/examination-subjects/{id}/` (`400` if marks already exist for the subject) |
 | Marks | `GET /api/v1/marks/`, `GET/PATCH/PUT/DELETE /api/v1/marks/{id}/` |
 | Bulk mark entry | `POST /api/v1/marks/bulk-entry/` |
 | Grace marks | `POST /api/v1/marks/{id}/grace/` |
@@ -791,8 +792,8 @@ The React app is routed with protected routes (`ProtectedRoute`) and guest-only 
 | `/classes` | Classes and sections management |
 | `/subjects` | Subjects and class–subject assignment |
 | `/examinations` | Examinations list and creation |
-| `/examinations/:id` | Examination details and subject configuration |
-| `/marks` | Marks entry for an examination’s enrolled students |
+| `/examinations/:id` | Examination details, add/remove subjects (removal blocked when marks exist) |
+| `/marks` | Marks entry for an examination's enrolled students (marks capped at subject maximum) |
 | `/grace` | Grace marks & corrections: apply grace, correct marks, view adjustments and mark history |
 | `/grading` | Grading schemes, versions, and grade ranges |
 | `/results` | Result calculation preview and publication |
@@ -811,7 +812,8 @@ API modules live in `frontend/src/services/`:
 
 ### UI Design Principles
 
-- Responsive dashboard layout with fixed sidebar and top breadcrumb bar.
+- Responsive layout: on mobile/tablet the sidebar becomes an off-canvas drawer opened from a header menu button with a backdrop overlay; content has zero left offset until `lg` and full left margin (`lg:ml-64`) on desktop.
+- Responsive tables are wrapped in horizontal scroll containers; headers, toolbars, modals, forms, dashboard cards, tabs, and pagination stack or wrap on small screens.
 - Reusable components (`Modal`, `Pagination`, `Loader`, `EmptyState`, `ErrorMessage`).
 - Form validation with React Hook Form + Zod where configured.
 - Protected routes and loading/error/empty states.
@@ -839,7 +841,7 @@ Current tests (`backend/tests/test_api_workflow.py`):
 - Profile `GET` and `PATCH /auth/me/`.
 - Unauthenticated access is rejected with `401`.
 - Admin user management (list/create/deactivate) and teacher `403`.
-- Full workflow: create student → enroll → verify list/filter → create examination → add subject → bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → audit logs reachable.
+- Full workflow: create student → enroll → verify list/filter → create examination → add subject -> remove unused subject -> protected subject delete rejected -> add subject -> over-max mark rejected -> bulk mark entry → bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → audit logs reachable.
 
 Additional manual/API scenarios worth covering as the project grows: transfers, absent/exempted calculations, supplementary attempts, transaction rollback, concurrent publication, and role-restricted operations.
 
@@ -875,7 +877,7 @@ There is currently no dedicated frontend unit-test runner configured in `package
 - JWT authentication with access/refresh tokens, rotation, and blacklist support.
 - Admin-only user management; server-side validation for sensitive operations.
 - Passwords stored using Django’s hashing; never returned by serializers.
-- Validation on marks (range against maximum marks, grace/correction rules).
+- Validation on marks (range against maximum marks in both UI and API, grace/correction rules); examination subject removal is rejected if marks reference it.
 - PostgreSQL relational constraints, UUID primary keys, check constraints.
 - Transactional publication and enrollment operations (`transaction.atomic`).
 - Historical preservation: `StudentEnrollment` records, `MarkHistory`, `MarkAdjustment`, versioned `ResultPublication`, `ResultSnapshot`.

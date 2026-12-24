@@ -73,16 +73,16 @@ export default function Users() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h2 className="text-lg font-semibold text-gray-900">Users &amp; Teachers ({users?.length ?? 0})</h2>
-        <button onClick={() => setShowCreate(true)} className="btn-primary flex items-center gap-2">
+        <button onClick={() => setShowCreate(true)} className="btn-primary flex items-center justify-center gap-2 self-start sm:self-auto">
           <Plus className="w-4 h-4" /> Add User
         </button>
       </div>
 
       <div className="card">
         <div className="p-4 border-b border-gray-100">
-          <div className="relative max-w-sm">
+          <div className="relative max-w-sm w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
               type="text"
@@ -97,46 +97,48 @@ export default function Users() {
         {!filtered.length ? (
           <EmptyState title="No users found" description="Add a teacher or staff account." icon={UserCog} />
         ) : (
-          <table className="w-full">
-            <thead>
-              <tr>
-                <th className="table-header">Username</th>
-                <th className="table-header">Full Name</th>
-                <th className="table-header">Email</th>
-                <th className="table-header">Role</th>
-                <th className="table-header">Status</th>
-                <th className="table-header">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(u => (
-                <tr key={u.id} className="hover:bg-gray-50">
-                  <td className="table-cell font-medium">{u.username}</td>
-                  <td className="table-cell">{u.full_name}</td>
-                  <td className="table-cell text-gray-500">{u.email}</td>
-                  <td className="table-cell">
-                    <span className={ROLE_COLORS[u.role] ?? 'badge-gray'}>{u.role.replace('_', ' ')}</span>
-                  </td>
-                  <td className="table-cell">
-                    <span className={u.is_active ? 'badge-green' : 'badge-gray'}>
-                      {u.is_active ? 'ACTIVE' : 'INACTIVE'}
-                    </span>
-                  </td>
-                  <td className="table-cell">
-                    <button
-                      onClick={() => toggleMut.mutate(u)}
-                      disabled={toggleMut.isPending || u.id === currentUser?.id}
-                      title={u.id === currentUser?.id ? 'You cannot deactivate yourself' : undefined}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40"
-                    >
-                      {u.is_active ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
-                      {u.is_active ? 'Deactivate' : 'Activate'}
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px]">
+              <thead>
+                <tr>
+                  <th className="table-header">Username</th>
+                  <th className="table-header">Full Name</th>
+                  <th className="table-header">Email</th>
+                  <th className="table-header">Role</th>
+                  <th className="table-header">Status</th>
+                  <th className="table-header">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.map(u => (
+                  <tr key={u.id} className="hover:bg-gray-50">
+                    <td className="table-cell font-medium">{u.username}</td>
+                    <td className="table-cell">{u.full_name}</td>
+                    <td className="table-cell text-gray-500">{u.email}</td>
+                    <td className="table-cell">
+                      <span className={ROLE_COLORS[u.role] ?? 'badge-gray'}>{u.role.replace('_', ' ')}</span>
+                    </td>
+                    <td className="table-cell">
+                      <span className={u.is_active ? 'badge-green' : 'badge-gray'}>
+                        {u.is_active ? 'ACTIVE' : 'INACTIVE'}
+                      </span>
+                    </td>
+                    <td className="table-cell">
+                      <button
+                        onClick={() => toggleMut.mutate(u)}
+                        disabled={toggleMut.isPending || u.id === currentUser?.id}
+                        title={u.id === currentUser?.id ? 'You cannot deactivate yourself' : undefined}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 whitespace-nowrap"
+                      >
+                        {u.is_active ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
+                        {u.is_active ? 'Deactivate' : 'Activate'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
@@ -145,7 +147,7 @@ export default function Users() {
           {apiError && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{apiError}</div>
           )}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
               <input {...register('username')} className="input-field" />
@@ -179,7 +181,7 @@ export default function Users() {
               {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>}
             </div>
           </div>
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
             <button type="button" onClick={() => setShowCreate(false)} className="btn-secondary">Cancel</button>
             <button type="submit" disabled={createMut.isPending} className="btn-primary">
               {createMut.isPending ? 'Creating…' : 'Create User'}

@@ -12,6 +12,8 @@ export const examService = {
     api.get<ExaminationSubject[]>(`/examinations/${id}/subjects/`).then(r => r.data),
   addSubject: (id: string, d: Partial<ExaminationSubject>) =>
     api.post<ExaminationSubject>(`/examinations/${id}/subjects/`, d).then(r => r.data),
+  removeSubject: (examSubjectId: string) =>
+    api.delete(`/examination-subjects/${examSubjectId}/`),
 }
 
 export const subjectService = {

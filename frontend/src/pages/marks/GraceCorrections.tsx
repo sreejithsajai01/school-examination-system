@@ -216,7 +216,7 @@ function AdjustmentModal({
           </div>
         )}
 
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
@@ -250,7 +250,7 @@ function HistoryModal({ mark, onClose }: { mark: Mark; onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title={`Mark History — ${mark.student_name}`} size="lg">
       <div className="space-y-5">
-        <div className="rounded-lg bg-gray-50 border border-gray-100 p-3 text-sm grid grid-cols-2 gap-x-6 gap-y-1">
+        <div className="rounded-lg bg-gray-50 border border-gray-100 p-3 text-sm grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
           <div><span className="text-gray-500">Subject: </span><span className="font-medium">{mark.subject_name}</span></div>
           <div><span className="text-gray-500">Attendance: </span><AttendanceBadge status={mark.attendance_status} /></div>
           <div><span className="text-gray-500">Original marks: </span><span className="font-medium">{mark.original_marks ?? '—'}</span></div>
@@ -352,9 +352,9 @@ export default function GraceCorrections() {
 
   return (
     <div className="space-y-5">
-      <div className="card p-5">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="flex-1 min-w-[260px]">
+      <div className="card p-4 sm:p-5">
+        <div className="flex flex-col md:flex-row md:items-end gap-3 sm:gap-4">
+          <div className="w-full md:flex-1 min-w-0">
             <label className="block text-sm font-medium text-gray-700 mb-1">Select Examination</label>
             <select
               value={examId}
@@ -366,7 +366,7 @@ export default function GraceCorrections() {
                 setTarget(null)
                 setHistoryMark(null)
               }}
-              className="input-field max-w-md"
+              className="input-field w-full md:max-w-md"
             >
               <option value="">Choose examination…</option>
               {exams?.results?.map(e => (
@@ -382,7 +382,7 @@ export default function GraceCorrections() {
       </div>
 
       {notice && (
-        <div className="flex items-start justify-between gap-4 p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-4 p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800">
           <span className="flex items-start gap-2">
             <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
             <span>
@@ -412,13 +412,13 @@ export default function GraceCorrections() {
       )}
 
       {examId && !marksLoading && !marksError && (
-        <div className="card overflow-x-auto">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-gray-100">
+        <div className="card overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 px-4 sm:px-5 py-4 border-b border-gray-100">
             <h3 className="font-semibold text-gray-900 flex items-center gap-2">
               <Scale className="w-4 h-4 text-blue-600" />
               Grace Marks &amp; Corrections ({marksPage?.count ?? 0})
             </h3>
-            <div className="relative max-w-xs w-full">
+            <div className="relative w-full sm:max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"
@@ -438,7 +438,8 @@ export default function GraceCorrections() {
             />
           ) : (
             <>
-              <table className="w-full min-w-[960px]">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[960px]">
                 <thead>
                   <tr>
                     <th className="table-header">Student</th>
@@ -487,7 +488,7 @@ export default function GraceCorrections() {
                           {present ? fmt(current) : '—'}
                         </td>
                         <td className="table-cell">
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <button
                               type="button"
                               onClick={() => setTarget({ mark, mode: 'GRACE' })}
@@ -520,6 +521,7 @@ export default function GraceCorrections() {
                   })}
                 </tbody>
               </table>
+              </div>
               <Pagination
                 count={marksPage?.count ?? 0}
                 page={page}
