@@ -31,7 +31,11 @@ class StudentSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_current_enrollment(self, obj):
-        enrollment = obj.enrollments.filter(enrollment_status='ACTIVE').first()
+        enrollments = list(obj.enrollments.all())
+        enrollment = next(
+            (e for e in enrollments if e.enrollment_status == 'ACTIVE'),
+            None,
+        )
         if enrollment:
             return StudentEnrollmentSerializer(enrollment).data
         return None
@@ -39,14 +43,25 @@ class StudentSerializer(serializers.ModelSerializer):
 
 class StudentListSerializer(serializers.ModelSerializer):
     full_name = serializers.ReadOnlyField()
+    current_enrollment = serializers.SerializerMethodField()
 
     class Meta:
         model = Student
         fields = [
             'id', 'admission_number', 'first_name', 'last_name', 'full_name',
-            'gender', 'status', 'created_at',
+            'gender', 'status', 'current_enrollment', 'created_at',
         ]
         read_only_fields = ['id', 'created_at']
+
+    def get_current_enrollment(self, obj):
+        enrollments = list(obj.enrollments.all())
+        enrollment = next(
+            (e for e in enrollments if e.enrollment_status == 'ACTIVE'),
+            None,
+        )
+        if enrollment:
+            return StudentEnrollmentSerializer(enrollment).data
+        return None
 
 
 class TransferStudentSerializer(serializers.Serializer):

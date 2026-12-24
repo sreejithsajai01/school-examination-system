@@ -10,7 +10,7 @@ function breadcrumb(pathname: string) {
     '/examinations': 'Examinations', '/marks': 'Marks Entry',
     '/grading': 'Grading Criteria', '/results': 'Result Processing',
     '/publications': 'Published Results', '/supplementary': 'Supplementary Exams',
-    '/audit': 'Audit Logs', '/settings': 'Settings',
+    '/audit': 'Audit Logs', '/users': 'Users & Teachers', '/settings': 'Settings',
   }
   return map[pathname] ?? 'Page'
 }

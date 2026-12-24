@@ -11,7 +11,7 @@ import type { Mark } from '../../types'
 interface MarkEntry {
   student: string
   examination_subject: string
-  original_marks: string
+  original_marks: string | null
   attendance_status: 'PRESENT' | 'ABSENT' | 'EXEMPTED'
   attempt_number: number
 }
@@ -34,11 +34,19 @@ export default function MarksEntry() {
     enabled: !!examId,
   })
 
-  // Get enrolled students for the exam's class
+  // Get students actively enrolled in the exam's class (and year)
   const selectedExam = exams?.results?.find(e => e.id === examId)
   const { data: students } = useQuery({
-    queryKey: ['students', { academic_class: selectedExam?.academic_class }],
-    queryFn: () => studentService.list({ status: 'ACTIVE' }),
+    queryKey: ['students', {
+      status: 'ACTIVE',
+      academic_class: selectedExam?.academic_class,
+      academic_year: selectedExam?.academic_year,
+    }],
+    queryFn: () => studentService.list({
+      status: 'ACTIVE',
+      academic_class: selectedExam!.academic_class,
+      academic_year: selectedExam!.academic_year,
+    }),
     enabled: !!selectedExam?.academic_class,
   })
 
@@ -65,7 +73,16 @@ export default function MarksEntry() {
   }
 
   const handleSave = () => {
-    const payload = Object.values(entries).filter(e => e.student && e.examination_subject)
+    // Normalize: empty mark or non-PRESENT attendance must send null, not ""
+    const payload = Object.values(entries)
+      .filter(e => e.student && e.examination_subject)
+      .map(e => ({
+        ...e,
+        original_marks:
+          e.attendance_status === 'PRESENT' && e.original_marks !== ''
+            ? e.original_marks
+            : null,
+      }))
     saveMut.mutate(payload)
   }
 

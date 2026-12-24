@@ -17,8 +17,9 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy application code
 COPY . .
 
-# Collect static files
-RUN python manage.py collectstatic --no-input --clear 2>/dev/null || true
+# Collect static files (no DB connection is made; placeholder URL satisfies settings)
+RUN DATABASE_URL=postgres://build:build@localhost:5432/build \
+    python manage.py collectstatic --no-input --clear
 
 EXPOSE 8000
 

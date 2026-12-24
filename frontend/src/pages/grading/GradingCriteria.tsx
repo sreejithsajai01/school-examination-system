@@ -27,7 +27,7 @@ export default function GradingCriteria() {
   })
 
   const { register: rs, handleSubmit: hs, reset: rrs } = useForm<{ name: string; description: string }>()
-  const { register: rv, handleSubmit: hv, reset: rrv } = useForm<{ version_number: number; status: string }>()
+  const { register: rv, handleSubmit: hv, reset: rrv } = useForm<{ version_number: number; status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED' }>()
   const { register: rr, handleSubmit: hr, reset: rrr } = useForm<{ minimum_percentage: string; maximum_percentage: string; grade: string; description: string }>()
 
   const schemeMut = useMutation({
@@ -35,7 +35,7 @@ export default function GradingCriteria() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['grading-schemes'] }); setShowScheme(false); rrs() },
   })
   const versionMut = useMutation({
-    mutationFn: (d: { version_number: number; status: string }) =>
+    mutationFn: (d: { version_number: number; status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED' }) =>
       gradingService.createVersion(selectedScheme, { ...d, grading_scheme: selectedScheme }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['grading-versions', selectedScheme] }); setShowVersion(false); rrv() },
   })

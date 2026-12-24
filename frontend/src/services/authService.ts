@@ -18,5 +18,9 @@ export const authService = {
     const { data } = await api.get<User>('/auth/me/')
     return data
   },
+  updateMe: async (payload: Partial<Pick<User, 'first_name' | 'last_name' | 'email'>>): Promise<User> => {
+    const { data } = await api.patch<User>('/auth/me/', payload)
+    return data
+  },
   isAuthenticated: () => !!localStorage.getItem('access_token'),
 }

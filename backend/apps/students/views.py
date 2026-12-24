@@ -14,11 +14,33 @@ from common.exceptions import ServiceError
 
 
 class StudentViewSet(viewsets.ModelViewSet):
-    queryset = Student.objects.prefetch_related('enrollments').all()
+    queryset = Student.objects.prefetch_related(
+        'enrollments__academic_year',
+        'enrollments__academic_class',
+        'enrollments__section',
+    ).all()
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['status', 'gender']
     search_fields = ['first_name', 'last_name', 'admission_number']
     ordering_fields = ['last_name', 'first_name', 'admission_number', 'created_at']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        params = self.request.query_params
+        # Filter students by their ACTIVE enrollment's class / academic year.
+        academic_class = params.get('academic_class')
+        if academic_class:
+            qs = qs.filter(
+                enrollments__academic_class_id=academic_class,
+                enrollments__enrollment_status='ACTIVE',
+            ).distinct()
+        academic_year = params.get('academic_year')
+        if academic_year:
+            qs = qs.filter(
+                enrollments__academic_year_id=academic_year,
+                enrollments__enrollment_status='ACTIVE',
+            ).distinct()
+        return qs
 
     def get_serializer_class(self):
         if self.action == 'list':
@@ -34,8 +56,10 @@ class StudentViewSet(viewsets.ModelViewSet):
             )
             return Response(StudentEnrollmentSerializer(qs, many=True).data)
 
-        # POST — create new enrollment
-        serializer = StudentEnrollmentSerializer(data=request.data)
+        # POST — create new enrollment for the student in the URL
+        data = request.data.copy()
+        data['student'] = str(student.id)
+        serializer = StudentEnrollmentSerializer(data=data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         try:

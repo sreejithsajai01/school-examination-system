@@ -1,5 +1,3 @@
-version: "3.9"
-
 # School Examination & Result Processing System
 # Domain: schoolexam.localhost
 # DB: Neon PostgreSQL (external — no local db container needed)
@@ -23,7 +21,7 @@ services:
     networks:
       - school_net
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/auth/me/')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -35,7 +33,8 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        - VITE_API_BASE_URL=http://schoolexam.localhost
+        # Empty => frontend calls relative /api/v1, which nginx proxies to backend
+        - VITE_API_BASE_URL=
     container_name: school_exam_frontend
     restart: unless-stopped
     expose:

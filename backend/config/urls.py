@@ -1,5 +1,6 @@
 """Root URL configuration."""
 from django.contrib import admin
+from django.http import JsonResponse
 from django.urls import path, include
 from drf_spectacular.views import (
     SpectacularAPIView,
@@ -20,8 +21,14 @@ api_v1_patterns = [
     path('', include('apps.audit.urls')),
 ]
 
+def health_check(request):
+    """Unauthenticated liveness endpoint used by container health checks."""
+    return JsonResponse({'status': 'ok'})
+
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/health/', health_check, name='health-check'),
     path('api/v1/', include(api_v1_patterns)),
     # OpenAPI schema
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

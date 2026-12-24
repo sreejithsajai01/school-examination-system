@@ -8,6 +8,7 @@ from rest_framework_simplejwt.views import TokenRefreshView as BaseTokenRefreshV
 from drf_spectacular.utils import extend_schema
 from .serializers import LoginSerializer, UserSerializer, UserCreateSerializer
 from .models import User
+from common.permissions import IsAdmin
 
 
 class LoginView(APIView):
@@ -58,7 +59,7 @@ class TokenRefreshView(BaseTokenRefreshView):
 
 
 class UserListView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsAdmin]
 
     def get(self, request):
         users = User.objects.all()
@@ -69,3 +70,33 @@ class UserListView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+
+
+class UserDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def _get_user(self, pk):
+        try:
+            return User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return None
+
+    def get(self, request, pk):
+        user = self._get_user(pk)
+        if not user:
+            return Response({'detail': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(UserSerializer(user).data)
+
+    def patch(self, request, pk):
+        user = self._get_user(pk)
+        if not user:
+            return Response({'detail': 'User not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if user.pk == request.user.pk and request.data.get('is_active') is False:
+            return Response(
+                {'detail': 'You cannot deactivate your own account.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = UserSerializer(user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)

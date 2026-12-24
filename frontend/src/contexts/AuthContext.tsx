@@ -7,6 +7,7 @@ interface AuthContextValue {
   loading: boolean
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  updateProfile: (payload: Partial<Pick<User, 'first_name' | 'last_name' | 'email'>>) => Promise<void>
   isAuthenticated: boolean
 }
 
@@ -39,8 +40,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null)
   }
 
+  const updateProfile = async (payload: Partial<Pick<User, 'first_name' | 'last_name' | 'email'>>) => {
+    const updated = await authService.updateMe(payload)
+    setUser(updated)
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateProfile, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   )

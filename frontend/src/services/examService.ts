@@ -9,9 +9,9 @@ export const examService = {
   update: (id: string, d: Partial<Examination>) =>
     api.patch<Examination>(`/examinations/${id}/`, d).then(r => r.data),
   subjects: (id: string) =>
-    api.get<ExaminationSubject[]>(`/examinations/${id}/exam-subjects/`).then(r => r.data),
+    api.get<ExaminationSubject[]>(`/examinations/${id}/subjects/`).then(r => r.data),
   addSubject: (id: string, d: Partial<ExaminationSubject>) =>
-    api.post<ExaminationSubject>(`/examinations/${id}/exam-subjects/`, d).then(r => r.data),
+    api.post<ExaminationSubject>(`/examinations/${id}/subjects/`, d).then(r => r.data),
 }
 
 export const subjectService = {

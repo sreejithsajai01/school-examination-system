@@ -19,6 +19,8 @@ import PublishedResults from './pages/results/PublishedResults'
 import ResultDetails from './pages/results/ResultDetails'
 import SupplementaryExams from './pages/supplementary/SupplementaryExams'
 import AuditLogs from './pages/audit/AuditLogs'
+import Settings from './pages/settings/Settings'
+import Users from './pages/users/Users'
 
 function NotFound() {
   return (
@@ -57,7 +59,8 @@ export default function App() {
               <Route path="/publications/:id" element={<ResultDetails />} />
               <Route path="/supplementary" element={<SupplementaryExams />} />
               <Route path="/audit" element={<AuditLogs />} />
-              <Route path="/settings" element={<NotFound />} />
+              <Route path="/users" element={<Users />} />
+              <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Route>

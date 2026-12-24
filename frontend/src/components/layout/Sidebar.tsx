@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard, Users, Calendar, Building2, BookOpen,
   ClipboardList, PenLine, Award, BarChart2, FileCheck,
-  RefreshCw, ScrollText, Settings, LogOut
+  RefreshCw, ScrollText, Settings, LogOut, UserCog
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import schoolLogo from '../../assets/school.png'
@@ -20,11 +20,13 @@ const nav = [
   { to: '/publications', icon: FileCheck, label: 'Published Results' },
   { to: '/supplementary', icon: RefreshCw, label: 'Supplementary Exams' },
   { to: '/audit', icon: ScrollText, label: 'Audit Logs' },
+  { to: '/users', icon: UserCog, label: 'Users & Teachers', adminOnly: true },
   { to: '/settings', icon: Settings, label: 'Settings' },
 ]
 
 export default function Sidebar() {
   const { user, logout } = useAuth()
+  const visibleNav = nav.filter(item => !('adminOnly' in item) || user?.role === 'ADMIN')
   return (
     <aside className="w-64 bg-white border-r border-gray-200 flex flex-col h-screen fixed left-0 top-0 z-30">
       {/* Logo */}
@@ -40,7 +42,7 @@ export default function Sidebar() {
 
       {/* Nav */}
       <nav className="flex-1 overflow-y-auto py-4 px-3">
-        {nav.map(({ to, icon: Icon, label }) => (
+        {visibleNav.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
