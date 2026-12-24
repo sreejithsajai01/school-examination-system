@@ -1,0 +1,69 @@
+version: "3.9"
+
+# School Examination & Result Processing System
+# Domain: schoolexam.localhost
+# DB: Neon PostgreSQL (external — no local db container needed)
+# Access: http://schoolexam.localhost
+
+services:
+
+  # ── Django Backend ────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: school_exam_backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    volumes:
+      - static_files:/app/staticfiles
+    expose:
+      - "8000"
+    networks:
+      - school_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/auth/me/')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # ── React Frontend (built static, served by nginx) ────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_BASE_URL=http://schoolexam.localhost
+    container_name: school_exam_frontend
+    restart: unless-stopped
+    expose:
+      - "80"
+    networks:
+      - school_net
+    depends_on:
+      - backend
+
+  # ── Nginx reverse proxy → schoolexam.localhost ───────────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: school_exam_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - static_files:/app/staticfiles:ro
+    networks:
+      - school_net
+    depends_on:
+      - backend
+      - frontend
+
+networks:
+  school_net:
+    driver: bridge
+
+volumes:
+  static_files:

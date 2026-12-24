@@ -1,0 +1,177 @@
+"""Result publication service."""
+from decimal import Decimal
+from django.db import transaction
+from django.utils import timezone
+from common.constants import PublicationStatus
+from common.exceptions import ServiceError
+from .models import ResultPublication, StudentResult, ResultSubjectDetail
+from .calculators import ResultCalculator, StudentCalculationResult
+from apps.examinations.models import Examination
+from apps.grading.models import GradingVersion
+from apps.subjects.models import Subject
+
+
+class ResultPublicationService:
+
+    @staticmethod
+    def calculate_preview(examination_id: str, grading_version_id: str) -> list:
+        """Calculate results without persisting — returns a list of dicts."""
+        try:
+            examination = Examination.objects.get(id=examination_id)
+        except Examination.DoesNotExist:
+            raise ServiceError(f'Examination {examination_id} not found.')
+        try:
+            grading_version = GradingVersion.objects.get(id=grading_version_id)
+        except GradingVersion.DoesNotExist:
+            raise ServiceError(f'GradingVersion {grading_version_id} not found.')
+
+        calculator = ResultCalculator(grading_version)
+        raw_results = calculator.calculate_all_results(examination)
+        return [_result_to_dict(r) for r in raw_results]
+
+    @staticmethod
+    @transaction.atomic
+    def publish(examination_id: str, grading_version_id: str, published_by) -> ResultPublication:
+        """Calculate and publish results, creating all DB records atomically."""
+        examination = (
+            Examination.objects
+            .select_for_update()
+            .get(id=examination_id)
+        )
+        grading_version = GradingVersion.objects.get(id=grading_version_id)
+
+        # Check for already-published (non-superseded) publication
+        existing = ResultPublication.objects.filter(
+            examination=examination,
+            publication_status=PublicationStatus.PUBLISHED,
+        ).first()
+        if existing:
+            raise ServiceError(
+                f'An active publication already exists (v{existing.version_number}). '
+                'Use recalculate_and_publish to create a new version.'
+            )
+
+        # Determine version number
+        last = ResultPublication.objects.filter(
+            examination=examination
+        ).order_by('-version_number').first()
+        version_number = (last.version_number + 1) if last else 1
+
+        calculator = ResultCalculator(grading_version)
+        raw_results = calculator.calculate_all_results(examination)
+
+        publication = ResultPublication.objects.create(
+            examination=examination,
+            grading_version=grading_version,
+            version_number=version_number,
+            publication_status=PublicationStatus.PUBLISHED,
+            published_by=published_by,
+            published_at=timezone.now(),
+        )
+
+        _persist_results(publication, raw_results)
+        return publication
+
+    @staticmethod
+    @transaction.atomic
+    def recalculate_and_publish(
+        publication_id: str,
+        grading_version_id: str,
+        published_by,
+    ) -> ResultPublication:
+        """Supersede an existing publication and create a recalculated version."""
+        try:
+            old_publication = ResultPublication.objects.select_for_update().get(
+                id=publication_id
+            )
+        except ResultPublication.DoesNotExist:
+            raise ServiceError(f'Publication {publication_id} not found.')
+
+        grading_version = GradingVersion.objects.get(id=grading_version_id)
+        examination = old_publication.examination
+
+        # Mark old as superseded
+        old_publication.publication_status = PublicationStatus.SUPERSEDED
+        old_publication.save(update_fields=['publication_status'])
+
+        # New version
+        new_version = old_publication.version_number + 1
+        calculator = ResultCalculator(grading_version)
+        raw_results = calculator.calculate_all_results(examination)
+
+        new_publication = ResultPublication.objects.create(
+            examination=examination,
+            grading_version=grading_version,
+            version_number=new_version,
+            publication_status=PublicationStatus.PUBLISHED,
+            published_by=published_by,
+            published_at=timezone.now(),
+            supersedes_publication=old_publication,
+        )
+
+        _persist_results(new_publication, raw_results)
+        return new_publication
+
+
+def _persist_results(publication: ResultPublication, raw_results: list):
+    """Write StudentResult and ResultSubjectDetail rows for a publication."""
+    subject_cache = {str(s.id): s for s in Subject.objects.all()}
+
+    for calc_result in raw_results:
+        from apps.students.models import Student
+        try:
+            student = Student.objects.get(id=calc_result.student_id)
+        except Student.DoesNotExist:
+            continue
+
+        student_result = StudentResult.objects.create(
+            result_publication=publication,
+            student=student,
+            total_marks=calc_result.total_obtained,
+            maximum_marks=calc_result.total_maximum,
+            percentage=calc_result.percentage,
+            overall_grade=calc_result.overall_grade,
+            result_status=calc_result.result_status,
+        )
+
+        for sr in calc_result.subject_results:
+            subject = subject_cache.get(sr.subject_id)
+            if not subject:
+                continue
+            ResultSubjectDetail.objects.create(
+                student_result=student_result,
+                subject=subject,
+                examination_subject_id=sr.examination_subject_id,
+                original_marks=sr.original_marks,
+                adjustment_marks=sr.adjustment_marks,
+                obtained_marks=sr.obtained_marks,
+                maximum_marks=sr.maximum_marks,
+                percentage=sr.percentage,
+                grade=sr.grade,
+                attendance_status=sr.attendance_status,
+            )
+
+
+def _result_to_dict(r: StudentCalculationResult) -> dict:
+    return {
+        'student_id': r.student_id,
+        'total_obtained': str(r.total_obtained),
+        'total_maximum': str(r.total_maximum),
+        'percentage': str(r.percentage),
+        'overall_grade': r.overall_grade,
+        'result_status': r.result_status,
+        'subjects': [
+            {
+                'subject_id': s.subject_id,
+                'subject_name': s.subject_name,
+                'original_marks': str(s.original_marks) if s.original_marks is not None else None,
+                'adjustment_marks': str(s.adjustment_marks),
+                'obtained_marks': str(s.obtained_marks) if s.obtained_marks is not None else None,
+                'maximum_marks': str(s.maximum_marks),
+                'percentage': str(s.percentage) if s.percentage is not None else None,
+                'grade': s.grade,
+                'attendance_status': s.attendance_status,
+            }
+            for s in r.subject_results
+        ],
+    }
