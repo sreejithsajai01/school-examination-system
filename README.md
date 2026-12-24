@@ -953,3 +953,5 @@ This project is developed as a full-stack software engineering assessment projec
 **Core development priorities:** data integrity, accurate result calculations, secure permissions, and preservation of historical academic records.
 
 *Built with Python, Django REST Framework, React, TypeScript, and PostgreSQL.*
+
+PROJECT LINK "https://school-examination-system-omega.vercel.app/examinations"
