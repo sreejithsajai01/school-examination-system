@@ -1,13 +1,15 @@
-import { useParams, Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { resultService } from '../../services/resultService'
 import { gradingService } from '../../services/gradingService'
 import { PageLoader, ErrorMessage } from '../../components/common/Loader'
-import { useState } from 'react'
+import { apiErrorMessage } from '../../utils/apiError'
 
 export default function ResultDetails() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const qc = useQueryClient()
   const [recalcVersionId, setRecalcVersionId] = useState('')
 
@@ -31,9 +33,20 @@ export default function ResultDetails() {
     enabled: !!schemes?.results?.length,
   })
 
+  useEffect(() => {
+    if (!pub || !versions?.length) return
+    const preferred = versions.find(v => v.id === pub.grading_version)
+    if (preferred) setRecalcVersionId(preferred.id)
+  }, [pub, versions, pub?.grading_version])
+
   const recalcMut = useMutation({
     mutationFn: () => resultService.recalculate(id!, { grading_version_id: recalcVersionId }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['publication', id] }),
+    onSuccess: (newPublication: { id: string }) => {
+      qc.invalidateQueries({ queryKey: ['publications'] })
+      qc.invalidateQueries({ queryKey: ['publication', id] })
+      qc.invalidateQueries({ queryKey: ['student-results-pub', id] })
+      navigate(`/publications/${newPublication.id}`)
+    },
   })
 
   if (isLoading) return <PageLoader />
@@ -96,7 +109,10 @@ export default function ResultDetails() {
         )}
         {recalcMut.isError && (
           <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-            Recalculation failed. Select an active grading version with valid grade ranges and try again.
+            {apiErrorMessage(
+              recalcMut.error,
+              'Recalculation failed. Select an active grading version with valid grade ranges and try again.',
+            )}
           </div>
         )}
       </div>

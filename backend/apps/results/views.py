@@ -1,5 +1,5 @@
 """Result API views."""
-from rest_framework import viewsets, status, filters
+from rest_framework import viewsets, status, filters, mixins
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,7 +14,12 @@ from .services import ResultPublicationService
 from common.exceptions import ServiceError
 
 
-class ResultPublicationViewSet(viewsets.ReadOnlyModelViewSet):
+class ResultPublicationViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
     queryset = ResultPublication.objects.select_related(
         'examination', 'grading_version__grading_scheme', 'published_by'
     ).all()

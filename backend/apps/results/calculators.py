@@ -3,9 +3,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
 from typing import Optional, List
 
-from apps.marks.models import Mark, MarkAdjustment
+from apps.marks.models import Mark
 from apps.examinations.models import ExaminationSubject
-from apps.grading.models import GradingVersion
+from apps.grading.models import GradingVersion, GradeRange
 from apps.grading.services import GradingService
 from common.constants import AttendanceStatus, ResultStatus
 
@@ -58,6 +58,16 @@ class ResultCalculator:
     def __init__(self, grading_version: GradingVersion):
         self.grading_version = grading_version
         self.grading_service = GradingService()
+        self._grade_ranges = None
+
+    def _get_grade_ranges(self):
+        if self._grade_ranges is None:
+            self._grade_ranges = list(
+                GradeRange.objects.filter(
+                    grading_version=self.grading_version
+                ).order_by('-minimum_percentage')
+            )
+        return self._grade_ranges
 
     def calculate_subject(
         self,
@@ -137,7 +147,9 @@ class ResultCalculator:
         else:
             pct = Decimal('0')
 
-        grade = self.grading_service.get_grade_for_percentage(self.grading_version, pct)
+        grade = self.grading_service.get_grade_for_percentage(
+            self.grading_version, pct, ranges=self._get_grade_ranges()
+        )
         passed = obtained >= passing
 
         return SubjectResult(
@@ -155,12 +167,32 @@ class ResultCalculator:
             passed=passed,
         )
 
-    def calculate_student_result(self, student, examination) -> StudentCalculationResult:
+    def calculate_student_result(
+        self,
+        student,
+        examination,
+        exam_subjects=None,
+        marks_by_subject=None,
+    ) -> StudentCalculationResult:
         """Calculate overall result for one student in one examination."""
-        exam_subjects = list(
-            ExaminationSubject.objects.filter(examination=examination)
-            .select_related('subject')
-        )
+        if exam_subjects is None:
+            exam_subjects = list(
+                ExaminationSubject.objects.filter(examination=examination)
+                .select_related('subject')
+            )
+        if marks_by_subject is None:
+            marks = (
+                Mark.objects
+                .filter(
+                    examination_subject__in=exam_subjects,
+                    student=student,
+                    attempt_number=1,
+                )
+                .prefetch_related('adjustments')
+            )
+            marks_by_subject = {
+                str(mark.examination_subject_id): mark for mark in marks
+            }
 
         result = StudentCalculationResult(
             student_id=str(student.id),
@@ -172,19 +204,8 @@ class ResultCalculator:
         any_fail = False
 
         for exam_subject in exam_subjects:
-            mark = (
-                Mark.objects
-                .filter(
-                    examination_subject=exam_subject,
-                    student=student,
-                    attempt_number=1,
-                )
-                .first()
-            )
-            adjustments = list(
-                MarkAdjustment.objects.filter(mark=mark)
-            ) if mark else []
-
+            mark = marks_by_subject.get(str(exam_subject.id))
+            adjustments = list(mark.adjustments.all()) if mark else []
             subject_result = self.calculate_subject(mark, adjustments, exam_subject)
             result.subject_results.append(subject_result)
 
@@ -210,7 +231,9 @@ class ResultCalculator:
 
         # Overall grade
         result.overall_grade = self.grading_service.get_grade_for_percentage(
-            self.grading_version, result.percentage
+            self.grading_version,
+            result.percentage,
+            ranges=self._get_grade_ranges(),
         )
 
         # Determine result status using the grading version's pass/fail criteria
@@ -233,15 +256,49 @@ class ResultCalculator:
         from apps.students.models import StudentEnrollment
         from common.constants import EnrollmentStatus
 
-        enrollments = StudentEnrollment.objects.filter(
-            academic_year=examination.academic_year,
-            academic_class=examination.academic_class,
-            enrollment_status=EnrollmentStatus.ACTIVE,
-        ).select_related('student')
+        enrollments = list(
+            StudentEnrollment.objects.filter(
+                academic_year=examination.academic_year,
+                academic_class=examination.academic_class,
+                enrollment_status=EnrollmentStatus.ACTIVE,
+            ).select_related('student')
+        )
+        if not enrollments:
+            return []
+
+        exam_subjects = list(
+            ExaminationSubject.objects.filter(examination=examination)
+            .select_related('subject')
+        )
+
+        # Preload all marks (and their adjustments) for the enrolled students
+        # in two queries instead of querying once per student and subject.
+        student_ids = [enrollment.student_id for enrollment in enrollments]
+        marks = (
+            Mark.objects
+            .filter(
+                examination_subject__in=exam_subjects,
+                student_id__in=student_ids,
+                attempt_number=1,
+            )
+            .prefetch_related('adjustments')
+        )
+        marks_by_student = {}
+        for mark in marks:
+            marks_by_student.setdefault(str(mark.student_id), {})[
+                str(mark.examination_subject_id)
+            ] = mark
 
         results = []
         for enrollment in enrollments:
-            student_result = self.calculate_student_result(enrollment.student, examination)
+            student_result = self.calculate_student_result(
+                enrollment.student,
+                examination,
+                exam_subjects=exam_subjects,
+                marks_by_subject=marks_by_student.get(
+                    str(enrollment.student_id), {}
+                ),
+            )
             results.append(student_result)
 
         return results

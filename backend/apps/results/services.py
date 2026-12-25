@@ -33,17 +33,26 @@ class ResultPublicationService:
     @transaction.atomic
     def publish(examination_id: str, grading_version_id: str, published_by) -> ResultPublication:
         """Calculate and publish results, creating all DB records atomically."""
-        examination = (
-            Examination.objects
-            .select_for_update()
-            .get(id=examination_id)
-        )
-        grading_version = GradingVersion.objects.get(id=grading_version_id)
+        try:
+            examination = (
+                Examination.objects
+                .select_for_update()
+                .get(id=examination_id)
+            )
+        except Examination.DoesNotExist:
+            raise ServiceError(f'Examination {examination_id} not found.')
+        try:
+            grading_version = GradingVersion.objects.get(id=grading_version_id)
+        except GradingVersion.DoesNotExist:
+            raise ServiceError(f'GradingVersion {grading_version_id} not found.')
 
-        # Check for already-published (non-superseded) publication
+        # Check for an already-published or awaiting-recalculation publication
         existing = ResultPublication.objects.filter(
             examination=examination,
-            publication_status=PublicationStatus.PUBLISHED,
+            publication_status__in=[
+                PublicationStatus.PUBLISHED,
+                PublicationStatus.REQUIRES_RECALCULATION,
+            ],
         ).first()
         if existing:
             raise ServiceError(
@@ -87,15 +96,35 @@ class ResultPublicationService:
         except ResultPublication.DoesNotExist:
             raise ServiceError(f'Publication {publication_id} not found.')
 
-        grading_version = GradingVersion.objects.get(id=grading_version_id)
+        try:
+            grading_version = GradingVersion.objects.get(id=grading_version_id)
+        except GradingVersion.DoesNotExist:
+            raise ServiceError(f'GradingVersion {grading_version_id} not found.')
         examination = old_publication.examination
 
-        # Mark old as superseded
-        old_publication.publication_status = PublicationStatus.SUPERSEDED
-        old_publication.save(update_fields=['publication_status'])
+        # Use the next free version number, even if the selected publication is
+        # older than the latest one (for example an old REQUIRES_RECALCULATION row).
+        publications = list(
+            ResultPublication.objects
+            .select_for_update()
+            .filter(examination=examination)
+            .order_by('-version_number')
+        )
+        new_version = (publications[0].version_number if publications else 0) + 1
 
-        # New version
-        new_version = old_publication.version_number + 1
+        # All previously active versions are superseded by the new publication.
+        for publication in publications:
+            should_supersede = (
+                publication.id == old_publication.id
+                or publication.publication_status in (
+                    PublicationStatus.PUBLISHED,
+                    PublicationStatus.REQUIRES_RECALCULATION,
+                )
+            )
+            if should_supersede and publication.publication_status != PublicationStatus.SUPERSEDED:
+                publication.publication_status = PublicationStatus.SUPERSEDED
+                publication.save(update_fields=['publication_status'])
+
         calculator = ResultCalculator(grading_version)
         raw_results = calculator.calculate_all_results(examination)
 
@@ -115,16 +144,24 @@ class ResultPublicationService:
 
 def _persist_results(publication: ResultPublication, raw_results: list):
     """Write StudentResult and ResultSubjectDetail rows for a publication."""
+    from apps.students.models import Student
+
     subject_cache = {str(s.id): s for s in Subject.objects.all()}
+    student_ids = [r.student_id for r in raw_results]
+    student_cache = {
+        str(s.id): s
+        for s in Student.objects.filter(id__in=student_ids)
+    }
+
+    student_results = []
+    subject_details = []
 
     for calc_result in raw_results:
-        from apps.students.models import Student
-        try:
-            student = Student.objects.get(id=calc_result.student_id)
-        except Student.DoesNotExist:
+        student = student_cache.get(str(calc_result.student_id))
+        if not student:
             continue
 
-        student_result = StudentResult.objects.create(
+        student_result = StudentResult(
             result_publication=publication,
             student=student,
             total_marks=calc_result.total_obtained,
@@ -133,12 +170,13 @@ def _persist_results(publication: ResultPublication, raw_results: list):
             overall_grade=calc_result.overall_grade,
             result_status=calc_result.result_status,
         )
+        student_results.append(student_result)
 
         for sr in calc_result.subject_results:
             subject = subject_cache.get(sr.subject_id)
             if not subject:
                 continue
-            ResultSubjectDetail.objects.create(
+            subject_details.append(ResultSubjectDetail(
                 student_result=student_result,
                 subject=subject,
                 examination_subject_id=sr.examination_subject_id,
@@ -149,7 +187,12 @@ def _persist_results(publication: ResultPublication, raw_results: list):
                 percentage=sr.percentage,
                 grade=sr.grade,
                 attendance_status=sr.attendance_status,
-            )
+            ))
+
+    if student_results:
+        StudentResult.objects.bulk_create(student_results)
+    if subject_details:
+        ResultSubjectDetail.objects.bulk_create(subject_details)
 
 
 def _result_to_dict(r: StudentCalculationResult) -> dict:

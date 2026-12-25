@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { FileCheck, Eye } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { FileCheck, Eye, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { resultService } from '../../services/resultService'
 import { PageLoader, EmptyState } from '../../components/common/Loader'
 import Pagination from '../../components/common/Pagination'
+import Modal from '../../components/common/Modal'
+import { apiErrorMessage } from '../../utils/apiError'
+import type { ResultPublication } from '../../types'
 
 const STATUS_COLORS: Record<string, string> = {
   PUBLISHED: 'badge-green', DRAFT: 'badge-gray',
@@ -12,11 +15,28 @@ const STATUS_COLORS: Record<string, string> = {
 }
 
 export default function PublishedResults() {
+  const qc = useQueryClient()
   const [page, setPage] = useState(1)
+  const [deleteTarget, setDeleteTarget] = useState<ResultPublication | null>(null)
+
   const { data, isLoading } = useQuery({
     queryKey: ['publications', page],
     queryFn: () => resultService.listPublications({ page: String(page) }),
   })
+
+  const deleteMut = useMutation({
+    mutationFn: (id: string) => resultService.deletePublication(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['publications'] })
+      setDeleteTarget(null)
+      if (page > 1 && data?.results?.length === 1) setPage(page - 1)
+    },
+  })
+
+  const openDelete = (p: ResultPublication) => {
+    deleteMut.reset()
+    setDeleteTarget(p)
+  }
 
   if (isLoading) return <PageLoader />
 
@@ -55,9 +75,25 @@ export default function PublishedResults() {
                         </span>
                       </td>
                       <td className="table-cell">
-                        <Link to={`/publications/${p.id}`} className="p-1.5 hover:bg-blue-50 rounded text-blue-600 inline-flex">
-                          <Eye className="w-4 h-4" />
-                        </Link>
+                        <div className="flex items-center gap-1">
+                          <Link
+                            to={`/publications/${p.id}`}
+                            className="p-1.5 hover:bg-blue-50 rounded text-blue-600 inline-flex"
+                            title="View publication"
+                            aria-label={`View ${p.examination_name} v${p.version_number}`}
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openDelete(p)}
+                            className="p-1.5 hover:bg-red-50 rounded text-red-600 inline-flex"
+                            title="Delete publication"
+                            aria-label={`Delete ${p.examination_name} v${p.version_number}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -68,6 +104,46 @@ export default function PublishedResults() {
           </>
         )}
       </div>
+
+      <Modal
+        open={!!deleteTarget}
+        onClose={() => { if (!deleteMut.isPending) setDeleteTarget(null) }}
+        title="Delete Publication"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-700">
+            Delete <span className="font-semibold">{deleteTarget?.examination_name}</span>{' '}
+            version {deleteTarget?.version_number}?
+          </p>
+          <p className="text-xs text-gray-500">
+            This also deletes its saved student results and cannot be undone.
+          </p>
+          {deleteMut.isError && (
+            <p className="text-sm text-red-600">
+              {apiErrorMessage(deleteMut.error, 'Could not delete publication. Please try again.')}
+            </p>
+          )}
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleteMut.isPending}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => deleteTarget && deleteMut.mutate(deleteTarget.id)}
+              disabled={deleteMut.isPending}
+              className="btn-danger"
+            >
+              {deleteMut.isPending ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

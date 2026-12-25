@@ -12,6 +12,7 @@ from apps.grading.models import GradingScheme, GradingVersion, GradeRange
 from apps.grading.services import GradingService
 from apps.marks.models import Mark
 from apps.results.calculators import ResultCalculator
+from apps.results.models import ResultPublication
 from apps.students.models import Student, StudentEnrollment
 from apps.subjects.models import Subject
 from common.constants import (
@@ -622,6 +623,48 @@ def test_full_examination_workflow(api, admin_user, reference_data):
         format="json",
     )
     assert resp.status_code == 400, resp.content
+    # Restore criteria for remaining recalculation checks
+    api.patch(
+        f"/api/v1/grading-versions/{grading_version.id}/",
+        {"passing_percentage": "35.00", "require_all_subjects_pass": True},
+        format="json",
+    )
+
+    # Publishing is blocked while any publication is active or awaiting recalculation
+    ResultPublication.objects.filter(id=third_pub["id"]).update(
+        publication_status="REQUIRES_RECALCULATION"
+    )
+    resp = api.post(
+        "/api/v1/results/publications/publish/",
+        {
+            "examination_id": exam_id,
+            "grading_version_id": str(grading_version.id),
+        },
+        format="json",
+    )
+    assert resp.status_code == 400, resp.content
+    assert "active publication" in resp.json()["detail"].lower()
+
+    # Recalculating an older publication uses the next free version (v4) and
+    # supersedes all previously active versions instead of hitting a version collision.
+    resp = api.post(
+        f"/api/v1/results/publications/{publication_id}/recalculate/",
+        {"grading_version_id": str(grading_version.id)},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    fourth_pub = resp.json()
+    assert fourth_pub["version_number"] == 4
+    assert fourth_pub["publication_status"] == "PUBLISHED"
+    for old_id in (publication_id, third_pub["id"]):
+        old = api.get(f"/api/v1/results/publications/{old_id}/").json()
+        assert old["publication_status"] == "SUPERSEDED"
+
+    # Publications can be deleted
+    resp = api.delete(f"/api/v1/results/publications/{publication_id}/")
+    assert resp.status_code == 204, resp.content
+    resp = api.get(f"/api/v1/results/publications/{publication_id}/")
+    assert resp.status_code == 404
 
     # 11. Audit log is reachable
     resp = api.get("/api/v1/audit-logs/")

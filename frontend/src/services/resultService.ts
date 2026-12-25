@@ -10,6 +10,8 @@ export const resultService = {
     api.get<PaginatedResponse<ResultPublication>>('/results/publications/', { params: p }).then(r => r.data),
   getPublication: (id: string) =>
     api.get<ResultPublication>(`/results/publications/${id}/`).then(r => r.data),
+  deletePublication: (id: string) =>
+    api.delete(`/results/publications/${id}/`),
   recalculate: (id: string, d: { grading_version_id: string }) =>
     api.post<ResultPublication>(`/results/publications/${id}/recalculate/`, d).then(r => r.data),
   studentResults: (publicationId: string) =>

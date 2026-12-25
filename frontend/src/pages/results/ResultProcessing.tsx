@@ -1,24 +1,11 @@
 import { useState } from 'react'
-import type { AxiosError } from 'axios'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { BarChart2, Play, Send } from 'lucide-react'
 import { examService } from '../../services/examService'
 import { gradingService } from '../../services/gradingService'
 import { resultService } from '../../services/resultService'
 import { PageLoader, EmptyState } from '../../components/common/Loader'
-
-function apiErrorMessage(err: unknown, fallback: string) {
-  const error = err as AxiosError<{ detail?: string; message?: string }>
-  const detail = error?.response?.data?.detail || error?.response?.data?.message
-  if (detail) return detail
-  if (error?.code === 'ECONNABORTED') {
-    return 'Request timed out while the server was waking up. Please try again.'
-  }
-  if (!error?.response) {
-    return 'Cannot reach the server. Check your connection and try again.'
-  }
-  return fallback
-}
+import { apiErrorMessage } from '../../utils/apiError'
 
 export default function ResultProcessing() {
   const qc = useQueryClient()

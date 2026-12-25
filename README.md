@@ -403,7 +403,8 @@ Published results are never silently overwritten:
 4. Store the difference from the current effective mark (`original + existing adjustments`) as a `CORRECTION` adjustment; `original_marks` is not overwritten.
 5. Mark any active `PUBLISHED` result for the examination as `REQUIRES_RECALCULATION`.
 6. Recalculate affected results.
-7. Publish as a new `ResultPublication` version, marking the previous publication `SUPERSEDED`.
+7. Publish as a new `ResultPublication` version using the next free version number; all previously active versions are marked `SUPERSEDED`. Publishing is blocked while an active publication exists or is awaiting recalculation — use Recalculate.
+8. Publications can be deleted from the Published Results list (cascading their saved student results).
 
 ### Grading Changes
 Grading criteria changes create new `GradingVersion` records. Existing publications keep referencing the grading version used at publish time; new calculations can use a different version.
@@ -745,7 +746,7 @@ Authorization: Bearer <ACCESS_TOKEN>
 | Grade ranges | `GET/POST /api/v1/grading-versions/{id}/ranges/`; `GET/POST /api/v1/grade-ranges/` |
 | Calculate result preview | `POST /api/v1/results/publications/calculate/` |
 | Publish results | `POST /api/v1/results/publications/publish/` |
-| Publications | `GET /api/v1/results/publications/`, `.../{id}/` |
+| Publications | `GET /api/v1/results/publications/`, `.../{id}/`; `DELETE /api/v1/results/publications/{id}/` (also deletes its saved student results) |
 | Recalculate / republish | `POST /api/v1/results/publications/{id}/recalculate/` |
 | Publication student results | `GET /api/v1/results/publications/{id}/student-results/` |
 | Student results | `GET /api/v1/results/student-results/`, `.../{id}/` |
@@ -803,8 +804,8 @@ The React app is routed with protected routes (`ProtectedRoute`) and guest-only 
 | `/grace` | Grace marks & corrections: apply grace, correct marks, view adjustments and mark history |
 | `/grading` | Grading schemes, versions, grade ranges, and pass/fail criteria (passing percentage + require all subjects pass) |
 | `/results` | Result calculation preview and publication |
-| `/publications` | Published results list |
-| `/publications/:id` | Publication details, student results, recalculation |
+| `/publications` | Published results list with view/delete actions; delete asks for confirmation |
+| `/publications/:id` | Publication details, student results, recalculation (pre-selects current grading version and opens the new version after recalculation) |
 | `/supplementary` | Supplementary examination linking |
 | `/audit` | Audit logs with filtering |
 | `/users` | Users & Teachers management (admin-only) |
@@ -847,7 +848,7 @@ Current tests (`backend/tests/test_api_workflow.py`):
 - Profile `GET` and `PATCH /auth/me/`.
 - Unauthenticated access is rejected with `401`.
 - Admin user management (list/create/deactivate) and teacher `403`.
-- Full workflow: create student → enroll → verify list/filter → create examination → add subject -> remove unused subject -> protected subject delete rejected -> add subject -> over-max mark rejected -> bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → pass/fail criteria PATCH (validated 0–100; overall threshold affects preview status) → audit logs reachable.
+- Full workflow: create student → enroll → verify list/filter → create examination → add subject -> remove unused subject -> protected subject delete rejected -> add subject -> over-max mark rejected -> bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → pass/fail criteria PATCH (validated 0–100; overall threshold affects preview status) → publish blocked while awaiting recalculation → recalculation of older publication uses next free version and supersedes active versions → publication DELETE → audit logs reachable.
 - Pass/fail criteria unit test: failed subject behavior with `require_all_subjects_pass` enabled/disabled and overall `passing_percentage` thresholds.
 
 Additional manual/API scenarios worth covering as the project grows: transfers, absent/exempted calculations, supplementary attempts, transaction rollback, concurrent publication, and role-restricted operations.

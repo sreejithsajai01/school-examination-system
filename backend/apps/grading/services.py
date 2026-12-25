@@ -12,11 +12,26 @@ GRADE_BOUNDARY_TOLERANCE = Decimal('0.50')
 class GradingService:
 
     @staticmethod
-    def get_grade_for_percentage(grading_version: GradingVersion, percentage: Decimal) -> str:
-        """Return the grade letter for a given percentage, or 'N/A' if no range matches."""
-        ranges = GradeRange.objects.filter(
-            grading_version=grading_version
-        ).order_by('-minimum_percentage')
+    def get_grade_for_percentage(
+        grading_version: GradingVersion,
+        percentage: Decimal,
+        ranges=None,
+    ) -> str:
+        """Return the grade letter for a given percentage, or 'N/A' if no range matches.
+
+        Pass preloaded ``ranges`` to avoid a database query per grade lookup
+        during bulk result calculations.
+        """
+        if ranges is None:
+            ranges = GradeRange.objects.filter(
+                grading_version=grading_version
+            ).order_by('-minimum_percentage')
+        else:
+            ranges = sorted(
+                ranges,
+                key=lambda grade_range: grade_range.minimum_percentage,
+                reverse=True,
+            )
 
         for grade_range in ranges:
             if (
@@ -26,9 +41,11 @@ class GradingService:
                 return grade_range.grade
 
         # No matching range — fall back to lowest grade
-        lowest = GradeRange.objects.filter(
-            grading_version=grading_version
-        ).order_by('minimum_percentage').first()
+        lowest = min(
+            ranges,
+            key=lambda grade_range: grade_range.minimum_percentage,
+            default=None,
+        )
         if lowest and percentage < lowest.minimum_percentage:
             return lowest.grade
 
