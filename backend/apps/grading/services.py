@@ -3,6 +3,11 @@ from decimal import Decimal
 from typing import Optional
 from .models import GradingVersion, GradeRange
 
+# Boundary tolerance for percentages that fall in gaps between whole-number ranges.
+# Example: with 50-59 and 60-69 ranges, 59.60 and 59.80 resolve to the higher grade (B)
+# because they are within 0.5 of 60, while 59.40 resolves to the lower grade (C+).
+GRADE_BOUNDARY_TOLERANCE = Decimal('0.50')
+
 
 class GradingService:
 
@@ -26,6 +31,26 @@ class GradingService:
         ).order_by('minimum_percentage').first()
         if lowest and percentage < lowest.minimum_percentage:
             return lowest.grade
+
+        # Percentage falls in a decimal gap between two adjacent ranges.
+        # Pick the nearest range within half a point; on a 0.50 tie choose the
+        # higher range (standard round-half-up behavior).
+        nearest_grade = None
+        nearest_distance = None
+        for grade_range in ranges:
+            if percentage > grade_range.maximum_percentage:
+                distance = percentage - grade_range.maximum_percentage
+            elif percentage < grade_range.minimum_percentage:
+                distance = grade_range.minimum_percentage - percentage
+            else:
+                continue
+            if distance > GRADE_BOUNDARY_TOLERANCE:
+                continue
+            if nearest_distance is None or distance < nearest_distance:
+                nearest_grade = grade_range.grade
+                nearest_distance = distance
+        if nearest_grade:
+            return nearest_grade
 
         return 'N/A'
 

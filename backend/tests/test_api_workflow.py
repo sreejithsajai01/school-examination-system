@@ -9,6 +9,7 @@ from apps.academics.models import AcademicYear, Class as AcademicClass, Section
 from apps.accounts.models import User
 from apps.examinations.models import Examination, ExaminationSubject
 from apps.grading.models import GradingScheme, GradingVersion, GradeRange
+from apps.grading.services import GradingService
 from apps.marks.models import Mark
 from apps.results.calculators import ResultCalculator
 from apps.students.models import Student, StudentEnrollment
@@ -192,6 +193,19 @@ def test_admin_can_manage_users_and_teacher_is_forbidden(api, admin_user):
     resp = api.get("/api/v1/auth/users/")
     assert resp.status_code == 403
     assert resp.json()["success"] is False
+
+
+def test_grade_resolution_handles_decimal_gaps(reference_data):
+    """Percentages in gaps between whole-number ranges resolve to the nearest grade."""
+    version = reference_data["grading_version"]
+    # Ranges include 50-59 (D) and 60-69 (C)
+    assert GradingService.get_grade_for_percentage(version, Decimal("59.80")) == "C"
+    assert GradingService.get_grade_for_percentage(version, Decimal("59.60")) == "C"
+    assert GradingService.get_grade_for_percentage(version, Decimal("59.50")) == "C"
+    assert GradingService.get_grade_for_percentage(version, Decimal("59.40")) == "D"
+    assert GradingService.get_grade_for_percentage(version, Decimal("59.10")) == "D"
+    assert GradingService.get_grade_for_percentage(version, Decimal("60.00")) == "C"
+    assert GradingService.get_grade_for_percentage(version, Decimal("59.00")) == "D"
 
 
 def test_pass_fail_criteria_controls_result_status(reference_data):

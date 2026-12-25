@@ -381,7 +381,7 @@ Overall Percentage = (Total Eligible Obtained Marks / Total Eligible Maximum Mar
 
 - Adjustments (grace/corrections) are added to original marks for `PRESENT` subjects; obtained marks are capped at the subject maximum and floored at `0`.
 - Percentages are rounded to 2 decimal places (`ROUND_HALF_UP`).
-- Grades are resolved from the selected grading version's ranges.
+- Grades are resolved from the selected grading version's ranges. If a percentage falls in a decimal gap between two ranges (e.g. `59.60%` with ranges `50–59` and `60–69`), the nearest range within `0.50` is used (`59.60`/`59.80`/`59.50` → higher grade `B`; `59.40` → lower grade `C+`), with exact `0.50` ties rounding to the higher grade. Percentages further than `0.50` from every range remain `N/A`.
 - Overall result status:
   - `ABSENT` when all counted subjects are absent.
   - `FAIL` when overall percentage is below the grading version's `passing_percentage`, or (when `require_all_subjects_pass` is enabled) any subject is below its `ExaminationSubject.passing_marks`.
