@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 from common.constants import PublicationStatus
 from common.exceptions import ServiceError
+from apps.audit.services import AuditService
 from .models import ResultPublication, StudentResult, ResultSubjectDetail
 from .calculators import ResultCalculator, StudentCalculationResult
 from apps.examinations.models import Examination
@@ -79,6 +80,20 @@ class ResultPublicationService:
         )
 
         _persist_results(publication, raw_results)
+        AuditService.log_safe(
+            user=published_by,
+            action='PUBLISH',
+            entity_type='ResultPublication',
+            entity_id=str(publication.id),
+            new_data={
+                'examination': str(examination.id),
+                'examination_name': examination.name,
+                'grading_version': str(grading_version.id),
+                'version_number': publication.version_number,
+                'publication_status': publication.publication_status,
+                'student_count': len(raw_results),
+            },
+        )
         return publication
 
     @staticmethod
@@ -101,6 +116,8 @@ class ResultPublicationService:
         except GradingVersion.DoesNotExist:
             raise ServiceError(f'GradingVersion {grading_version_id} not found.')
         examination = old_publication.examination
+        old_version_number = old_publication.version_number
+        old_status = old_publication.publication_status
 
         # Use the next free version number, even if the selected publication is
         # older than the latest one (for example an old REQUIRES_RECALCULATION row).
@@ -139,6 +156,26 @@ class ResultPublicationService:
         )
 
         _persist_results(new_publication, raw_results)
+        AuditService.log_safe(
+            user=published_by,
+            action='RECALCULATE',
+            entity_type='ResultPublication',
+            entity_id=str(new_publication.id),
+            old_data={
+                'publication': str(old_publication.id),
+                'version_number': old_version_number,
+                'publication_status': old_status,
+            },
+            new_data={
+                'examination': str(examination.id),
+                'examination_name': examination.name,
+                'grading_version': str(grading_version.id),
+                'version_number': new_publication.version_number,
+                'publication_status': new_publication.publication_status,
+                'student_count': len(raw_results),
+                'supersedes_publication': str(old_publication.id),
+            },
+        )
         return new_publication
 
 

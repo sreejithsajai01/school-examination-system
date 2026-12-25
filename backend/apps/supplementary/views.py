@@ -3,10 +3,13 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import SupplementaryExam, SupplementaryAttempt
+from apps.audit.mixins import AuditCRUDMixin
+from apps.audit.services import AuditService
 from .serializers import SupplementaryExamSerializer, SupplementaryAttemptSerializer
 
 
-class SupplementaryExamViewSet(viewsets.ModelViewSet):
+class SupplementaryExamViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'SupplementaryExam'
     queryset = SupplementaryExam.objects.select_related(
         'original_examination', 'supplementary_examination'
     ).all()
@@ -25,13 +28,22 @@ class SupplementaryExamViewSet(viewsets.ModelViewSet):
         serializer = SupplementaryAttemptSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         attempt = serializer.save()
+        AuditService.log_safe(
+            user=request.user,
+            action='CREATE',
+            entity_type='SupplementaryAttempt',
+            entity_id=str(attempt.id),
+            new_data=AuditService.snapshot(attempt),
+            request=request,
+        )
         return Response(
             SupplementaryAttemptSerializer(attempt).data,
             status=status.HTTP_201_CREATED,
         )
 
 
-class SupplementaryAttemptViewSet(viewsets.ModelViewSet):
+class SupplementaryAttemptViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'SupplementaryAttempt'
     queryset = SupplementaryAttempt.objects.select_related(
         'student', 'examination_subject__subject'
     ).all()

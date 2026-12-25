@@ -21,7 +21,7 @@ export default function AuditLogs() {
         <h2 className="text-lg font-semibold text-gray-900">Audit Logs ({data?.count ?? 0})</h2>
         <select value={action} onChange={e => { setAction(e.target.value); setPage(1) }} className="input-field w-full sm:w-44">
           <option value="">All actions</option>
-          {['ENROLL','TRANSFER','MARK_UPDATE','GRACE','CORRECTION','PUBLISH','RECALCULATE'].map(a => (
+          {['CREATE','UPDATE','DELETE','ENROLL','TRANSFER','MARK_UPDATE','GRACE','CORRECTION','PUBLISH','RECALCULATE'].map(a => (
             <option key={a} value={a}>{a.replace(/_/g,' ')}</option>
           ))}
         </select>
@@ -46,7 +46,7 @@ export default function AuditLogs() {
                       <td className="table-cell text-xs text-gray-500 whitespace-nowrap">
                         {new Date(log.created_at).toLocaleString()}
                       </td>
-                      <td className="table-cell">{log.user ?? '—'}</td>
+                      <td className="table-cell">{log.username ?? log.user ?? '—'}</td>
                       <td className="table-cell">
                         <span className="badge-blue">{log.action}</span>
                       </td>

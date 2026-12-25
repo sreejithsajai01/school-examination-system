@@ -2,10 +2,12 @@
 from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import AcademicYear, Class, Section
+from apps.audit.mixins import AuditCRUDMixin
 from .serializers import AcademicYearSerializer, ClassSerializer, SectionSerializer
 
 
-class AcademicYearViewSet(viewsets.ModelViewSet):
+class AcademicYearViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'AcademicYear'
     queryset = AcademicYear.objects.all()
     serializer_class = AcademicYearSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
@@ -14,7 +16,8 @@ class AcademicYearViewSet(viewsets.ModelViewSet):
     ordering_fields = ['name', 'start_date', 'end_date']
 
 
-class ClassViewSet(viewsets.ModelViewSet):
+class ClassViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'Class'
     queryset = Class.objects.all()
     serializer_class = ClassSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -22,7 +25,8 @@ class ClassViewSet(viewsets.ModelViewSet):
     ordering_fields = ['name']
 
 
-class SectionViewSet(viewsets.ModelViewSet):
+class SectionViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'Section'
     queryset = Section.objects.select_related('academic_class').all()
     serializer_class = SectionSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]

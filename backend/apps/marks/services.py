@@ -1,6 +1,7 @@
 """Business logic for marks management."""
 from decimal import Decimal
 from django.db import transaction
+from apps.audit.services import AuditService
 from common.constants import AdjustmentType, AttendanceStatus
 from common.exceptions import ServiceError
 from .models import Mark, MarkAdjustment, MarkHistory
@@ -29,6 +30,7 @@ class MarksService:
             examination_subject_id, student_id, original_marks, attendance_status
         """
         results = []
+        audit_entries = []
         for item in data_list:
             exam_subject_id = item['examination_subject']
             student_id = item['student']
@@ -56,7 +58,12 @@ class MarksService:
                 },
             )
 
+            old_data = None
             if not created:
+                old_data = {
+                    'original_marks': mark.original_marks,
+                    'attendance_status': mark.attendance_status,
+                }
                 # Record history before updating
                 MarkHistory.objects.create(
                     mark=mark,
@@ -71,8 +78,24 @@ class MarksService:
                 mark.attendance_status = attendance
                 mark.save(update_fields=['original_marks', 'attendance_status', 'updated_at'])
 
+            audit_entries.append({
+                'user': entered_by,
+                'action': 'MARK_UPDATE',
+                'entity_type': 'Mark',
+                'entity_id': str(mark.id),
+                'old_data': old_data,
+                'new_data': {
+                    'examination_subject': str(mark.examination_subject_id),
+                    'student': str(mark.student_id),
+                    'original_marks': mark.original_marks,
+                    'attendance_status': mark.attendance_status,
+                    'attempt_number': mark.attempt_number,
+                },
+                'reason': 'Bulk mark entry',
+            })
             results.append(mark)
 
+        AuditService.log_many_safe(audit_entries)
         return results
 
     @staticmethod
@@ -106,6 +129,23 @@ class MarksService:
             approved_by=approved_by,
         )
         _flag_publications_for_recalculation(mark)
+        AuditService.log_safe(
+            user=approved_by,
+            action='GRACE',
+            entity_type='Mark',
+            entity_id=str(mark.id),
+            old_data={
+                'original_marks': mark.original_marks,
+                'existing_adjustment_total': existing_adjustments,
+            },
+            new_data={
+                'grace_marks': grace_marks,
+                'new_adjustment_total': existing_adjustments + grace_marks,
+                'reason': reason,
+                'approved_by': str(approved_by.id) if approved_by else None,
+            },
+            reason=reason,
+        )
         return mark
 
     @staticmethod
@@ -147,4 +187,23 @@ class MarksService:
             approved_by=corrected_by,
         )
         _flag_publications_for_recalculation(mark)
+        AuditService.log_safe(
+            user=corrected_by,
+            action='CORRECTION',
+            entity_type='Mark',
+            entity_id=str(mark.id),
+            old_data={
+                'marks': current_marks,
+                'original_marks': mark.original_marks,
+                'existing_adjustment_total': existing_adjustments,
+            },
+            new_data={
+                'marks': new_marks,
+                'correction_adjustment': diff,
+                'new_adjustment_total': existing_adjustments + diff,
+                'reason': reason,
+                'corrected_by': str(corrected_by.id) if corrected_by else None,
+            },
+            reason=reason,
+        )
         return mark

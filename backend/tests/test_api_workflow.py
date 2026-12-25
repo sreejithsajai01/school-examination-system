@@ -666,7 +666,16 @@ def test_full_examination_workflow(api, admin_user, reference_data):
     resp = api.get(f"/api/v1/results/publications/{publication_id}/")
     assert resp.status_code == 404
 
-    # 11. Audit log is reachable
-    resp = api.get("/api/v1/audit-logs/")
+    # 11. Audit log records the workflow actions
+    resp = api.get("/api/v1/audit-logs/?page_size=200")
     assert resp.status_code == 200
-    assert "results" in resp.json()
+    logs = resp.json()["results"]
+    actions = {log["action"] for log in logs}
+    assert {
+        "CREATE", "UPDATE", "MARK_UPDATE", "GRACE", "CORRECTION",
+        "PUBLISH", "RECALCULATE", "DELETE",
+    } <= actions
+    assert any(
+        log["action"] == "PUBLISH" and log["username"] == "testadmin"
+        for log in logs
+    )

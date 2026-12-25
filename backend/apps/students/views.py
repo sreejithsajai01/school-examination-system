@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import Student, StudentEnrollment
+from apps.audit.mixins import AuditCRUDMixin
 from .serializers import (
     StudentSerializer, StudentListSerializer,
     StudentEnrollmentSerializer, TransferStudentSerializer,
@@ -13,7 +14,8 @@ from apps.academics.models import AcademicYear, Class, Section
 from common.exceptions import ServiceError
 
 
-class StudentViewSet(viewsets.ModelViewSet):
+class StudentViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'Student'
     queryset = Student.objects.prefetch_related(
         'enrollments__academic_year',
         'enrollments__academic_class',

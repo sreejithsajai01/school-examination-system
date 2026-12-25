@@ -130,7 +130,7 @@ export interface SupplementaryExam {
 
 // ─── Audit ────────────────────────────────────────────────────────────────
 export interface AuditLog {
-  id: string; user: string | null; action: string; entity_type: string
+  id: string; user: string | null; username: string | null; action: string; entity_type: string
   entity_id: string; old_data: Record<string, unknown> | null
   new_data: Record<string, unknown> | null; reason: string
   ip_address: string | null; created_at: string

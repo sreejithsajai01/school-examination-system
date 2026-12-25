@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django_filters.rest_framework import DjangoFilterBackend
+from apps.audit.services import AuditService
 from .models import ResultPublication, StudentResult, ResultSubjectDetail
 from .serializers import (
     ResultPublicationSerializer, StudentResultSerializer, StudentResultListSerializer,
@@ -27,6 +28,28 @@ class ResultPublicationViewSet(
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     filterset_fields = ['examination', 'publication_status']
     ordering_fields = ['created_at', 'version_number']
+
+    def destroy(self, request, *args, **kwargs):
+        publication = self.get_object()
+        old_data = AuditService.snapshot(
+            publication,
+            fields=[
+                'id', 'examination', 'grading_version', 'version_number',
+                'publication_status', 'published_by', 'published_at',
+            ],
+        )
+        old_data['student_count'] = publication.student_results.count()
+        entity_id = str(publication.id)
+        publication.delete()
+        AuditService.log_safe(
+            user=request.user,
+            action='DELETE',
+            entity_type='ResultPublication',
+            entity_id=entity_id,
+            old_data=old_data,
+            request=request,
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=False, methods=['post'], url_path='calculate')
     def calculate(self, request):

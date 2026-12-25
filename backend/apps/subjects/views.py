@@ -1,10 +1,12 @@
 from rest_framework import viewsets, filters
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import Subject, ClassSubject
+from apps.audit.mixins import AuditCRUDMixin
 from .serializers import SubjectSerializer, ClassSubjectSerializer
 
 
-class SubjectViewSet(viewsets.ModelViewSet):
+class SubjectViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'Subject'
     queryset = Subject.objects.all()
     serializer_class = SubjectSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -12,7 +14,8 @@ class SubjectViewSet(viewsets.ModelViewSet):
     ordering_fields = ['name', 'subject_code']
 
 
-class ClassSubjectViewSet(viewsets.ModelViewSet):
+class ClassSubjectViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'ClassSubject'
     queryset = ClassSubject.objects.select_related('academic_class', 'subject').all()
     serializer_class = ClassSubjectSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]

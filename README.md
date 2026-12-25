@@ -116,8 +116,8 @@ This application addresses those problems with a structured relational schema, m
 - Available from the Grace & Corrections page (`/grace`) along with adjustment and mark-history views.
 
 ### 10. Audit Logging
-- Records important actions with user, action, entity, old/new data, reason, IP address, and timestamp.
-- Viewable and filterable through the API and Audit Logs page.
+- Records important mutations with user, action, entity, old/new data, reason, IP address, and timestamp: CRUD (`CREATE`, `UPDATE`, `DELETE`) for students, examinations, subjects, grading, and users; enrollment (`ENROLL`), transfer (`TRANSFER`), bulk marks (`MARK_UPDATE`), grace (`GRACE`), corrections (`CORRECTION`), publishing (`PUBLISH`), recalculation (`RECALCULATE`), and publication deletion (`DELETE`).
+- Viewable and filterable through the API and Audit Logs page (`/audit`). Earlier activity before this logging coverage is not backfilled.
 
 ---
 

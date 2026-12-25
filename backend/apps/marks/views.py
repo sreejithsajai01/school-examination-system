@@ -3,6 +3,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import Mark, MarkHistory
+from apps.audit.mixins import AuditCRUDMixin
 from .serializers import (
     MarkSerializer, BulkMarkEntrySerializer, GraceMarkSerializer,
     MarkCorrectionSerializer, MarkHistorySerializer,
@@ -11,7 +12,12 @@ from .services import MarksService
 from common.exceptions import ServiceError
 
 
-class MarkViewSet(viewsets.ModelViewSet):
+class MarkViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'Mark'
+    audit_fields = [
+        'id', 'examination_subject', 'student', 'original_marks',
+        'attendance_status', 'attempt_number',
+    ]
     queryset = Mark.objects.select_related(
         'examination_subject__subject',
         'examination_subject__examination',

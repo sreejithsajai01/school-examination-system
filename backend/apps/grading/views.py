@@ -3,10 +3,13 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from .models import GradingScheme, GradingVersion, GradeRange
+from apps.audit.mixins import AuditCRUDMixin
+from apps.audit.services import AuditService
 from .serializers import GradingSchemeSerializer, GradingVersionSerializer, GradeRangeSerializer
 
 
-class GradingSchemeViewSet(viewsets.ModelViewSet):
+class GradingSchemeViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'GradingScheme'
     queryset = GradingScheme.objects.prefetch_related('versions__grade_ranges').all()
     serializer_class = GradingSchemeSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
@@ -26,11 +29,20 @@ class GradingSchemeViewSet(viewsets.ModelViewSet):
         data.setdefault('version_number', (last.version_number + 1) if last else 1)
         serializer = GradingVersionSerializer(data=data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        version = serializer.save()
+        AuditService.log_safe(
+            user=request.user,
+            action='CREATE',
+            entity_type='GradingVersion',
+            entity_id=str(version.id),
+            new_data=AuditService.snapshot(version),
+            request=request,
+        )
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class GradingVersionViewSet(viewsets.ModelViewSet):
+class GradingVersionViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'GradingVersion'
     queryset = GradingVersion.objects.prefetch_related('grade_ranges').all()
     serializer_class = GradingVersionSerializer
     filter_backends = [DjangoFilterBackend]
@@ -46,11 +58,20 @@ class GradingVersionViewSet(viewsets.ModelViewSet):
         data['grading_version'] = str(version.id)
         serializer = GradeRangeSerializer(data=data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        grade_range = serializer.save()
+        AuditService.log_safe(
+            user=request.user,
+            action='CREATE',
+            entity_type='GradeRange',
+            entity_id=str(grade_range.id),
+            new_data=AuditService.snapshot(grade_range),
+            request=request,
+        )
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class GradeRangeViewSet(viewsets.ModelViewSet):
+class GradeRangeViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
+    audit_entity_type = 'GradeRange'
     queryset = GradeRange.objects.all()
     serializer_class = GradeRangeSerializer
     filter_backends = [DjangoFilterBackend]

@@ -8,7 +8,13 @@ from rest_framework_simplejwt.views import TokenRefreshView as BaseTokenRefreshV
 from drf_spectacular.utils import extend_schema
 from .serializers import LoginSerializer, UserSerializer, UserCreateSerializer
 from .models import User
+from apps.audit.services import AuditService
 from common.permissions import IsAdmin
+
+USER_AUDIT_FIELDS = [
+    'id', 'username', 'email', 'first_name', 'last_name',
+    'role', 'is_active', 'is_staff',
+]
 
 
 class LoginView(APIView):
@@ -48,9 +54,19 @@ class MeView(APIView):
         return Response(UserSerializer(request.user).data)
 
     def patch(self, request):
+        old_data = AuditService.snapshot(request.user, USER_AUDIT_FIELDS)
         serializer = UserSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        AuditService.log_safe(
+            user=request.user,
+            action='UPDATE',
+            entity_type='User',
+            entity_id=str(request.user.pk),
+            old_data=old_data,
+            new_data=AuditService.snapshot(request.user, USER_AUDIT_FIELDS),
+            request=request,
+        )
         return Response(serializer.data)
 
 
@@ -69,6 +85,14 @@ class UserListView(APIView):
         serializer = UserCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        AuditService.log_safe(
+            user=request.user,
+            action='CREATE',
+            entity_type='User',
+            entity_id=str(user.pk),
+            new_data=AuditService.snapshot(user, USER_AUDIT_FIELDS),
+            request=request,
+        )
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 
@@ -96,7 +120,17 @@ class UserDetailView(APIView):
                 {'detail': 'You cannot deactivate your own account.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        old_data = AuditService.snapshot(user, USER_AUDIT_FIELDS)
         serializer = UserSerializer(user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        AuditService.log_safe(
+            user=request.user,
+            action='UPDATE',
+            entity_type='User',
+            entity_id=str(user.pk),
+            old_data=old_data,
+            new_data=AuditService.snapshot(user, USER_AUDIT_FIELDS),
+            request=request,
+        )
         return Response(serializer.data)
