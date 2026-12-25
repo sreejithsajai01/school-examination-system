@@ -355,6 +355,9 @@ def test_full_examination_workflow(api, admin_user, reference_data):
     assert resp.status_code == 200, resp.content
     preview = resp.json()["results"]
     assert len(preview) == 1
+    assert preview[0]["student_id"] == student_id
+    assert preview[0]["student_name"] == "Alice Wonder"
+    assert preview[0]["admission_number"] == "TEST-0001"
 
     # 7. Publish results
     resp = api.post(

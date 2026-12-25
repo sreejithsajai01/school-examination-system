@@ -82,9 +82,10 @@ export default function ResultProcessing() {
             <h3 className="font-semibold text-gray-900">Preview — {preview.length} student results</h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px]">
+            <table className="w-full min-w-[820px]">
               <thead><tr>
                 <th className="table-header">Student</th>
+                <th className="table-header">Admission No.</th>
                 <th className="table-header">Obtained</th>
                 <th className="table-header">Maximum</th>
                 <th className="table-header">Percentage</th>
@@ -92,9 +93,12 @@ export default function ResultProcessing() {
                 <th className="table-header">Status</th>
               </tr></thead>
               <tbody>
-                {(preview as Array<{ student_id: string; total_obtained: string; total_maximum: string; percentage: string; overall_grade: string; result_status: string }>).map((r, i) => (
-                  <tr key={i} className="hover:bg-gray-50">
-                    <td className="table-cell font-mono text-xs">{r.student_id.slice(0, 8)}…</td>
+                {(preview as Array<{ student_id: string; student_name?: string; admission_number?: string; total_obtained: string; total_maximum: string; percentage: string; overall_grade: string; result_status: string }>).map((r, i) => (
+                  <tr key={r.student_id || i} className="hover:bg-gray-50">
+                    <td className="table-cell font-medium text-gray-900">
+                      {r.student_name || <span className="font-mono text-xs">{r.student_id.slice(0, 8)}…</span>}
+                    </td>
+                    <td className="table-cell font-mono text-xs">{r.admission_number || '—'}</td>
                     <td className="table-cell">{r.total_obtained}</td>
                     <td className="table-cell">{r.total_maximum}</td>
                     <td className="table-cell font-medium">{r.percentage}%</td>

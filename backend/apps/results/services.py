@@ -155,6 +155,8 @@ def _persist_results(publication: ResultPublication, raw_results: list):
 def _result_to_dict(r: StudentCalculationResult) -> dict:
     return {
         'student_id': r.student_id,
+        'student_name': r.student_name,
+        'admission_number': r.admission_number,
         'total_obtained': str(r.total_obtained),
         'total_maximum': str(r.total_maximum),
         'percentage': str(r.percentage),

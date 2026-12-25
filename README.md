@@ -95,7 +95,7 @@ This application addresses those problems with a structured relational schema, m
 - Each `ResultPublication` references the exact grading version used.
 
 ### 7. Result Processing
-- Preview calculation without persisting (`calculate`).
+- Preview calculation without persisting (`calculate`); each preview row includes `student_id`, `student_name`, and `admission_number` for display.
 - Subject percentage and overall percentage calculation.
 - Overall grade and pass/fail/absent status.
 - Absent and exempted subject handling.
@@ -841,7 +841,7 @@ Current tests (`backend/tests/test_api_workflow.py`):
 - Profile `GET` and `PATCH /auth/me/`.
 - Unauthenticated access is rejected with `401`.
 - Admin user management (list/create/deactivate) and teacher `403`.
-- Full workflow: create student → enroll → verify list/filter → create examination → add subject -> remove unused subject -> protected subject delete rejected -> add subject -> over-max mark rejected -> bulk mark entry → bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → audit logs reachable.
+- Full workflow: create student → enroll → verify list/filter → create examination → add subject -> remove unused subject -> protected subject delete rejected -> add subject -> over-max mark rejected -> bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → audit logs reachable.
 
 Additional manual/API scenarios worth covering as the project grows: transfers, absent/exempted calculations, supplementary attempts, transaction rollback, concurrent publication, and role-restricted operations.
 

@@ -43,6 +43,8 @@ class SubjectResult:
 @dataclass
 class StudentCalculationResult:
     student_id: str
+    student_name: str = ''
+    admission_number: str = ''
     subject_results: List[SubjectResult] = field(default_factory=list)
     total_obtained: Decimal = Decimal('0')
     total_maximum: Decimal = Decimal('0')
@@ -160,7 +162,11 @@ class ResultCalculator:
             .select_related('subject')
         )
 
-        result = StudentCalculationResult(student_id=str(student.id))
+        result = StudentCalculationResult(
+            student_id=str(student.id),
+            student_name=student.full_name,
+            admission_number=student.admission_number,
+        )
 
         all_absent = True
         any_fail = False
