@@ -20,9 +20,17 @@ class GradingVersionSerializer(serializers.ModelSerializer):
         model = GradingVersion
         fields = [
             'id', 'grading_scheme', 'scheme_name', 'version_number',
-            'status', 'grade_ranges', 'created_at',
+            'status', 'passing_percentage', 'require_all_subjects_pass',
+            'grade_ranges', 'created_at',
         ]
         read_only_fields = ['id', 'created_at']
+
+    def validate_passing_percentage(self, value):
+        if value < 0 or value > 100:
+            raise serializers.ValidationError(
+                'Passing percentage must be between 0 and 100.'
+            )
+        return value
 
 
 class GradingSchemeSerializer(serializers.ModelSerializer):

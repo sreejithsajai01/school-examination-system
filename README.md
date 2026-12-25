@@ -92,6 +92,7 @@ This application addresses those problems with a structured relational schema, m
 ### 6. Grading Management
 - Grading schemes with multiple versions (`DRAFT`, `ACTIVE`, `ARCHIVED`).
 - Percentage ranges mapped to grades and optional grade points.
+- Each grading version has configurable pass/fail criteria: overall `passing_percentage` (default `35.00%`) and `require_all_subjects_pass` (default enabled).
 - Each `ResultPublication` references the exact grading version used.
 
 ### 7. Result Processing
@@ -381,7 +382,12 @@ Overall Percentage = (Total Eligible Obtained Marks / Total Eligible Maximum Mar
 - Adjustments (grace/corrections) are added to original marks for `PRESENT` subjects; obtained marks are capped at the subject maximum and floored at `0`.
 - Percentages are rounded to 2 decimal places (`ROUND_HALF_UP`).
 - Grades are resolved from the selected grading version's ranges.
-- Overall result status is `ABSENT`, `FAIL`, `PASS`, or `INCOMPLETE` depending on the calculated subject states.
+- Overall result status:
+  - `ABSENT` when all counted subjects are absent.
+  - `FAIL` when overall percentage is below the grading version's `passing_percentage`, or (when `require_all_subjects_pass` is enabled) any subject is below its `ExaminationSubject.passing_marks`.
+  - `PASS` otherwise.
+- Example: set `passing_percentage = 35` with `require_all_subjects_pass` enabled to fail F-grade students and require each subject pass; set `passing_percentage = 50` with `require_all_subjects_pass` disabled to fail everyone below 50% overall.
+- Grade ranges define grade letters only (overall and per-subject); the pass/fail criteria determine overall result status.
 
 ### Supplementary Examinations
 - Original examination attempts are preserved.
@@ -735,7 +741,7 @@ Authorization: Bearer <ACCESS_TOKEN>
 | Mark correction | `POST /api/v1/marks/{id}/correct/` |
 | Mark history | `GET /api/v1/marks/{id}/history/` |
 | Grading schemes | `GET/POST /api/v1/grading-schemes/`, `.../{id}/` |
-| Scheme versions | `GET/POST /api/v1/grading-schemes/{id}/versions/`; `GET/POST /api/v1/grading-versions/` |
+| Scheme versions | `GET/POST /api/v1/grading-schemes/{id}/versions/`; `GET/POST/PATCH /api/v1/grading-versions/` (PATCH accepts `passing_percentage` and `require_all_subjects_pass`) |
 | Grade ranges | `GET/POST /api/v1/grading-versions/{id}/ranges/`; `GET/POST /api/v1/grade-ranges/` |
 | Calculate result preview | `POST /api/v1/results/publications/calculate/` |
 | Publish results | `POST /api/v1/results/publications/publish/` |
@@ -795,7 +801,7 @@ The React app is routed with protected routes (`ProtectedRoute`) and guest-only 
 | `/examinations/:id` | Examination details, add/remove subjects (removal blocked when marks exist) |
 | `/marks` | Marks entry for an examination's enrolled students (marks capped at subject maximum) |
 | `/grace` | Grace marks & corrections: apply grace, correct marks, view adjustments and mark history |
-| `/grading` | Grading schemes, versions, and grade ranges |
+| `/grading` | Grading schemes, versions, grade ranges, and pass/fail criteria (passing percentage + require all subjects pass) |
 | `/results` | Result calculation preview and publication |
 | `/publications` | Published results list |
 | `/publications/:id` | Publication details, student results, recalculation |
@@ -841,7 +847,8 @@ Current tests (`backend/tests/test_api_workflow.py`):
 - Profile `GET` and `PATCH /auth/me/`.
 - Unauthenticated access is rejected with `401`.
 - Admin user management (list/create/deactivate) and teacher `403`.
-- Full workflow: create student → enroll → verify list/filter → create examination → add subject -> remove unused subject -> protected subject delete rejected -> add subject -> over-max mark rejected -> bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → audit logs reachable.
+- Full workflow: create student → enroll → verify list/filter → create examination → add subject -> remove unused subject -> protected subject delete rejected -> add subject -> over-max mark rejected -> bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → pass/fail criteria PATCH (validated 0–100; overall threshold affects preview status) → audit logs reachable.
+- Pass/fail criteria unit test: failed subject behavior with `require_all_subjects_pass` enabled/disabled and overall `passing_percentage` thresholds.
 
 Additional manual/API scenarios worth covering as the project grows: transfers, absent/exempted calculations, supplementary attempts, transaction rollback, concurrent publication, and role-restricted operations.
 

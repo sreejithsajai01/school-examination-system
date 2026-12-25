@@ -91,7 +91,9 @@ export interface GradingScheme {
 }
 export interface GradingVersion {
   id: string; grading_scheme: string; version_number: number
-  status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED'; created_at: string
+  status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED'
+  passing_percentage: string; require_all_subjects_pass: boolean
+  created_at: string
 }
 export interface GradeRange {
   id: string; grading_version: string; minimum_percentage: string

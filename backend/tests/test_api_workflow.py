@@ -7,13 +7,22 @@ from rest_framework.test import APIClient
 
 from apps.academics.models import AcademicYear, Class as AcademicClass, Section
 from apps.accounts.models import User
+from apps.examinations.models import Examination, ExaminationSubject
 from apps.grading.models import GradingScheme, GradingVersion, GradeRange
+from apps.marks.models import Mark
+from apps.results.calculators import ResultCalculator
+from apps.students.models import Student, StudentEnrollment
 from apps.subjects.models import Subject
 from common.constants import (
     AcademicYearStatus,
+    AttendanceStatus,
+    EnrollmentStatus,
     ExaminationStatus,
     ExaminationType,
+    GenderChoices,
     GradingVersionStatus,
+    ResultStatus,
+    StudentStatus,
     UserRole,
 )
 
@@ -183,6 +192,89 @@ def test_admin_can_manage_users_and_teacher_is_forbidden(api, admin_user):
     resp = api.get("/api/v1/auth/users/")
     assert resp.status_code == 403
     assert resp.json()["success"] is False
+
+
+def test_pass_fail_criteria_controls_result_status(reference_data):
+    """Overall pass/fail uses the grading version's pass percentage and subject rule."""
+    year = reference_data["year"]
+    klass = reference_data["class"]
+    section = reference_data["section"]
+    subject = reference_data["subject"]
+    version = reference_data["grading_version"]
+
+    student = Student.objects.create(
+        admission_number="CRIT-0001",
+        first_name="Criteria",
+        last_name="Student",
+        date_of_birth=date(2010, 1, 1),
+        gender=GenderChoices.MALE,
+        guardian_name="Guardian",
+        guardian_contact="07000000099",
+        status=StudentStatus.ACTIVE,
+    )
+    StudentEnrollment.objects.create(
+        student=student,
+        academic_year=year,
+        academic_class=klass,
+        section=section,
+        start_date=date(2025, 4, 1),
+        enrollment_status=EnrollmentStatus.ACTIVE,
+    )
+    exam = Examination.objects.create(
+        name="Criteria Exam",
+        academic_year=year,
+        academic_class=klass,
+        examination_type=ExaminationType.UNIT_TEST,
+        start_date=date(2025, 6, 1),
+        end_date=date(2025, 6, 5),
+        status=ExaminationStatus.COMPLETED,
+    )
+    exam_subject = ExaminationSubject.objects.create(
+        examination=exam,
+        subject=subject,
+        maximum_marks=Decimal("100.00"),
+        passing_marks=Decimal("35.00"),
+        examination_date=date(2025, 6, 2),
+    )
+    mark = Mark.objects.create(
+        examination_subject=exam_subject,
+        student=student,
+        original_marks=Decimal("30.00"),
+        attendance_status=AttendanceStatus.PRESENT,
+        attempt_number=1,
+    )
+
+    # Default: 30% is below the 35% pass mark and subject passing marks are required.
+    result = ResultCalculator(version).calculate_student_result(student, exam)
+    assert result.percentage == Decimal("30.00")
+    assert result.result_status == ResultStatus.FAIL
+
+    # Overall threshold only: 30% passes when the threshold is 20% and subject rule is off.
+    version.passing_percentage = Decimal("20.00")
+    version.require_all_subjects_pass = False
+    version.save()
+    result = ResultCalculator(version).calculate_student_result(student, exam)
+    assert result.result_status == ResultStatus.PASS
+
+    # Requiring all subjects to pass makes the same 30% mark (below 35 passing) fail.
+    version.require_all_subjects_pass = True
+    version.save()
+    result = ResultCalculator(version).calculate_student_result(student, exam)
+    assert result.result_status == ResultStatus.FAIL
+
+    # With a 60% mark: 50% overall pass mark passes, 70% overall pass mark fails.
+    mark.original_marks = Decimal("60.00")
+    mark.save()
+    version.require_all_subjects_pass = False
+    version.passing_percentage = Decimal("50.00")
+    version.save()
+    result = ResultCalculator(version).calculate_student_result(student, exam)
+    assert result.result_status == ResultStatus.PASS
+
+    version.passing_percentage = Decimal("70.00")
+    version.save()
+    result = ResultCalculator(version).calculate_student_result(student, exam)
+    assert result.result_status == ResultStatus.FAIL
 
 
 # ── Full workflow ──────────────────────────────────────────────────────────
@@ -489,6 +581,33 @@ def test_full_examination_workflow(api, admin_user, reference_data):
     resp = api.get(f"/api/v1/marks/{mark_id}/history/")
     assert resp.status_code == 200
     assert resp.json()[0]["reason"] == "Script re-evaluation"
+
+    # Pass/fail criteria are configurable on the grading version
+    resp = api.patch(
+        f"/api/v1/grading-versions/{grading_version.id}/",
+        {"passing_percentage": "95.00", "require_all_subjects_pass": False},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    assert Decimal(resp.json()["passing_percentage"]) == Decimal("95.00")
+    assert resp.json()["require_all_subjects_pass"] is False
+    resp = api.post(
+        "/api/v1/results/publications/calculate/",
+        {
+            "examination_id": exam_id,
+            "grading_version_id": str(grading_version.id),
+        },
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    assert resp.json()["results"][0]["result_status"] == "FAIL"
+
+    resp = api.patch(
+        f"/api/v1/grading-versions/{grading_version.id}/",
+        {"passing_percentage": "101.00"},
+        format="json",
+    )
+    assert resp.status_code == 400, resp.content
 
     # 11. Audit log is reachable
     resp = api.get("/api/v1/audit-logs/")

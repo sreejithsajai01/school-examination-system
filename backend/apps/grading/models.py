@@ -1,4 +1,5 @@
 """GradingScheme, GradingVersion, and GradeRange models."""
+from decimal import Decimal
 import uuid
 from django.db import models
 from apps.academics.models import AcademicYear
@@ -34,12 +35,27 @@ class GradingVersion(models.Model):
         choices=GradingVersionStatus.CHOICES,
         default=GradingVersionStatus.DRAFT,
     )
+    passing_percentage = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=Decimal('35.00'),
+    )
+    require_all_subjects_pass = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = 'grading_version'
         unique_together = [('grading_scheme', 'version_number')]
         ordering = ['grading_scheme', '-version_number']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    passing_percentage__gte=0,
+                    passing_percentage__lte=100,
+                ),
+                name='grading_version_pass_pct_range',
+            )
+        ]
 
     def __str__(self):
         return f"{self.grading_scheme.name} v{self.version_number} ({self.status})"

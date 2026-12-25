@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Award, ChevronDown } from 'lucide-react'
 import { gradingService } from '../../services/gradingService'
@@ -13,6 +13,8 @@ export default function GradingCriteria() {
   const [selectedVersion, setSelectedVersion] = useState<string>('')
   const [showVersion, setShowVersion] = useState(false)
   const [showRange, setShowRange] = useState(false)
+  const [passingPercentage, setPassingPercentage] = useState('35.00')
+  const [requireAllSubjectsPass, setRequireAllSubjectsPass] = useState(true)
 
   const { data: schemes, isLoading } = useQuery({ queryKey: ['grading-schemes'], queryFn: () => gradingService.listSchemes() })
   const { data: versions } = useQuery({
@@ -30,6 +32,14 @@ export default function GradingCriteria() {
   const { register: rv, handleSubmit: hv, reset: rrv } = useForm<{ version_number: number; status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED' }>()
   const { register: rr, handleSubmit: hr, reset: rrr } = useForm<{ minimum_percentage: string; maximum_percentage: string; grade: string; description: string }>()
 
+  const selectedVersionData = versions?.find(v => v.id === selectedVersion)
+  useEffect(() => {
+    if (selectedVersionData) {
+      setPassingPercentage(selectedVersionData.passing_percentage)
+      setRequireAllSubjectsPass(selectedVersionData.require_all_subjects_pass)
+    }
+  }, [selectedVersionData])
+
   const schemeMut = useMutation({
     mutationFn: (d: { name: string; description: string }) => gradingService.createScheme(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['grading-schemes'] }); setShowScheme(false); rrs() },
@@ -44,6 +54,16 @@ export default function GradingCriteria() {
       gradingService.createRange(selectedVersion, { ...d, grading_version: selectedVersion }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['grade-ranges', selectedVersion] }); setShowRange(false); rrr() },
   })
+  const criteriaMut = useMutation({
+    mutationFn: () => gradingService.updateVersion(selectedVersion, {
+      passing_percentage: passingPercentage,
+      require_all_subjects_pass: requireAllSubjectsPass,
+    }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['grading-versions', selectedScheme] }),
+  })
+
+  const parsedPassing = Number(passingPercentage)
+  const passingValid = passingPercentage.trim() !== '' && !Number.isNaN(parsedPassing) && parsedPassing >= 0 && parsedPassing <= 100
 
   if (isLoading) return <PageLoader />
 
@@ -95,7 +115,7 @@ export default function GradingCriteria() {
                 <div
                   key={v.id}
                   className={`px-4 sm:px-5 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50 ${selectedVersion === v.id ? 'bg-blue-50' : ''}`}
-                  onClick={() => setSelectedVersion(v.id)}
+                  onClick={() => { setSelectedVersion(v.id); criteriaMut.reset() }}
                 >
                   <span className="text-sm font-medium">Version {v.version_number}</span>
                   <span className={v.status === 'ACTIVE' ? 'badge-green' : v.status === 'DRAFT' ? 'badge-yellow' : 'badge-gray'}>{v.status}</span>
@@ -103,6 +123,78 @@ export default function GradingCriteria() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Pass / Fail Criteria */}
+      {selectedVersion && (
+        <div className="card">
+          <div className="px-4 sm:px-5 py-4 border-b border-gray-100">
+            <h2 className="font-semibold text-gray-900">Pass / Fail Criteria</h2>
+            <p className="text-xs text-gray-500 mt-1">
+              Configure how overall PASS or FAIL is decided for this grading version.
+            </p>
+          </div>
+          <div className="p-4 sm:p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Passing Percentage (%)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={passingPercentage}
+                  onChange={e => setPassingPercentage(e.target.value)}
+                  className="input-field"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Overall percentage below {passingValid ? parsedPassing : '…'}% is marked FAIL.
+                  For example, use 35 to fail F grade or 50 to fail below 50%.
+                </p>
+              </div>
+              <label className="flex items-start gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={requireAllSubjectsPass}
+                  onChange={e => setRequireAllSubjectsPass(e.target.checked)}
+                  className="mt-0.5 h-4 w-4"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-gray-700">
+                    Require passing marks in every subject
+                  </span>
+                  <span className="block text-xs text-gray-500 mt-1">
+                    If checked, failing any subject (below its configured passing marks)
+                    also marks the overall result FAIL, even when the overall percentage is above the pass mark.
+                  </span>
+                </span>
+              </label>
+            </div>
+            {!passingValid && (
+              <p className="text-sm text-red-600">Passing percentage must be between 0 and 100.</p>
+            )}
+            {criteriaMut.isError && (
+              <p className="text-sm text-red-600">
+                Could not save pass/fail criteria. Please check the values and try again.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => criteriaMut.mutate()}
+                disabled={!passingValid || criteriaMut.isPending}
+                className="btn-primary"
+              >
+                {criteriaMut.isPending ? 'Saving…' : 'Save Criteria'}
+              </button>
+              {criteriaMut.isSuccess && (
+                <span className="text-sm text-green-600">Pass/fail criteria saved.</span>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

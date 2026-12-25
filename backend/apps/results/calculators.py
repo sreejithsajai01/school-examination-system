@@ -213,10 +213,15 @@ class ResultCalculator:
             self.grading_version, result.percentage
         )
 
-        # Determine result status
+        # Determine result status using the grading version's pass/fail criteria
+        passing_percentage = _d(self.grading_version.passing_percentage)
+        require_all_subjects_pass = self.grading_version.require_all_subjects_pass
         if all_absent:
             result.result_status = ResultStatus.ABSENT
-        elif any_fail:
+        elif (
+            result.percentage < passing_percentage
+            or (require_all_subjects_pass and any_fail)
+        ):
             result.result_status = ResultStatus.FAIL
         else:
             result.result_status = ResultStatus.PASS
