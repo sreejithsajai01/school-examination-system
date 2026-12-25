@@ -1,10 +1,24 @@
 import { useState } from 'react'
+import type { AxiosError } from 'axios'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { BarChart2, Play, Send } from 'lucide-react'
 import { examService } from '../../services/examService'
 import { gradingService } from '../../services/gradingService'
 import { resultService } from '../../services/resultService'
 import { PageLoader, EmptyState } from '../../components/common/Loader'
+
+function apiErrorMessage(err: unknown, fallback: string) {
+  const error = err as AxiosError<{ detail?: string; message?: string }>
+  const detail = error?.response?.data?.detail || error?.response?.data?.message
+  if (detail) return detail
+  if (error?.code === 'ECONNABORTED') {
+    return 'Request timed out while the server was waking up. Please try again.'
+  }
+  if (!error?.response) {
+    return 'Cannot reach the server. Check your connection and try again.'
+  }
+  return fallback
+}
 
 export default function ResultProcessing() {
   const qc = useQueryClient()
@@ -72,8 +86,19 @@ export default function ResultProcessing() {
             </button>
           )}
         </div>
-        {calcMut.isError && <p className="text-sm text-red-600">Calculation failed. Ensure marks are entered for all students.</p>}
-        {publishMut.isError && <p className="text-sm text-red-600">Publish failed. An active publication may already exist — use Recalculate.</p>}
+        {calcMut.isError && (
+          <p className="text-sm text-red-600">
+            {apiErrorMessage(calcMut.error, 'Calculation failed. Please try again.')}
+          </p>
+        )}
+        {publishMut.isError && (
+          <p className="text-sm text-red-600">
+            {apiErrorMessage(
+              publishMut.error,
+              'Publish failed. An active publication may already exist — use Recalculate.',
+            )}
+          </p>
+        )}
       </div>
 
       {preview.length > 0 && (

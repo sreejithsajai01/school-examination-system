@@ -9,7 +9,8 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL
 export const api = axios.create({
   baseURL: BASE_URL,
   headers: { 'Content-Type': 'application/json' },
-  timeout: 30000,
+  // Hosted backends (e.g. Render free tier) and Neon can take time to wake up.
+  timeout: 120000,
 })
 
 // ── Request interceptor: attach JWT ───────────────────────────────────────
