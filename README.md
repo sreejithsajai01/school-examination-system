@@ -63,10 +63,11 @@ This application addresses those problems with a structured relational schema, m
 - Student enrollment per academic year, class, and section.
 
 ### 2. Student Management
-- Register and update students.
+- Register and update students, including class/section assignment via academic year, class, and section dropdowns.
+- Class/section dropdowns load fresh lookup data (`page_size=200` and refetch on open); the section list is mapped to the selected class, so newly added classes appear immediately.
 - Enroll students and close/transfer enrollments without overwriting history.
-- Transfer students between classes/sections with a recorded transfer date.
-- View enrollment history and per-student results.
+- Transfer students between classes/sections with a recorded transfer date; changing class/section never removes exam marks or results.
+- View enrollment history, section-change history/log, and per-student results.
 
 ### 3. Examination Management
 - Create examinations per academic year and class.
@@ -117,7 +118,8 @@ This application addresses those problems with a structured relational schema, m
 
 ### 10. Audit Logging
 - Records important mutations with user, action, entity, old/new data, reason, IP address, and timestamp: CRUD (`CREATE`, `UPDATE`, `DELETE`) for students, examinations, subjects, grading, and users; enrollment (`ENROLL`), transfer (`TRANSFER`), bulk marks (`MARK_UPDATE`), grace (`GRACE`), corrections (`CORRECTION`), publishing (`PUBLISH`), recalculation (`RECALCULATE`), and publication deletion (`DELETE`).
-- Viewable and filterable through the API and Audit Logs page (`/audit`). Earlier activity before this logging coverage is not backfilled.
+- Enrollment/transfer audit entries include readable class/section/year names, student identity, enrollment IDs, and effective dates; the student details page shows this section-change history alongside enrollment history.
+- Viewable and filterable through the API and Audit Logs page (`/audit`), including an old → new details column. Earlier activity before this logging coverage is not backfilled.
 
 ---
 
@@ -337,12 +339,14 @@ PostgreSQL is used with UUID primary keys for domain models, foreign keys, uniqu
 ## Business Rules
 
 ### Student Transfers
-A transfer never overwrites previous enrollment data:
+A transfer never overwrites previous enrollment data or academic records:
 
 1. The existing active enrollment is closed (`enrollment_status = TRANSFERRED`, `end_date` set).
-2. A new active enrollment is created in the destination class/section.
-3. Previous examination records and results are preserved.
+2. A new active enrollment is created in the destination class/section (the section must belong to the selected class).
+3. Existing exam marks, mark adjustments/history, and published results are preserved unchanged.
 4. The full enrollment history remains queryable.
+5. An audit `TRANSFER` entry records the old and new class/section/year names, enrollment IDs, effective date, actor, and IP address.
+6. The student details page displays the section-change history/log from `GET /api/v1/students/{id}/section-history/`.
 
 ### Independent Maximum Marks
 Maximum and passing marks are configured per `ExaminationSubject`, not assumed to be 100. Marks are validated against the configured maximum for that subject.
@@ -729,8 +733,9 @@ Authorization: Bearer <ACCESS_TOKEN>
 | Classes | `GET/POST /api/v1/classes/`, `.../{id}/` |
 | Sections | `GET/POST /api/v1/sections/`, `.../{id}/` |
 | Students | `GET/POST /api/v1/students/`, `.../{id}/` (supports `status`, `gender`, `search`, `academic_class`, `academic_year`) |
-| Student enrollments | `GET/POST /api/v1/students/{id}/enrollments/` |
-| Student transfer | `POST /api/v1/students/{id}/transfer/` |
+| Student enrollments | `GET/POST /api/v1/students/{id}/enrollments/` (`400` if section does not belong to class) |
+| Student transfer | `POST /api/v1/students/{id}/transfer/` (preserves marks/results and enrollment history) |
+| Student section history | `GET /api/v1/students/{id}/section-history/` (enrollment/transfer log with readable old/new class and section) |
 | Student results | `GET /api/v1/students/{id}/results/` |
 | Subjects | `GET/POST /api/v1/subjects/`, `.../{id}/` |
 | Class subjects | `GET/POST /api/v1/class-subjects/`, `.../{id}/` |
@@ -793,8 +798,8 @@ The React app is routed with protected routes (`ProtectedRoute`) and guest-only 
 |---|---|
 | `/login` | Login (JWT authentication) |
 | `/` | Dashboard with live counts and recent examinations |
-| `/students` | Student list, search, register, edit |
-| `/students/:id` | Student details and enrollment history |
+| `/students` | Student list, search, register/edit (includes academic year, class, and section mapping dropdowns) |
+| `/students/:id` | Student details, current class/section, enrollment history, section-change history/log |
 | `/academics` | Academic years management |
 | `/classes` | Classes and sections management |
 | `/subjects` | Subjects and class–subject assignment |
@@ -807,7 +812,7 @@ The React app is routed with protected routes (`ProtectedRoute`) and guest-only 
 | `/publications` | Published results list with view/delete actions; delete asks for confirmation |
 | `/publications/:id` | Publication details, student results, recalculation (pre-selects current grading version and opens the new version after recalculation) |
 | `/supplementary` | Supplementary examination linking |
-| `/audit` | Audit logs with filtering |
+| `/audit` | Audit logs with action filtering and old → new change details |
 | `/users` | Users & Teachers management (admin-only) |
 | `/settings` | User profile settings |
 
@@ -850,8 +855,9 @@ Current tests (`backend/tests/test_api_workflow.py`):
 - Admin user management (list/create/deactivate) and teacher `403`.
 - Full workflow: create student → enroll → verify list/filter → create examination → add subject -> remove unused subject -> protected subject delete rejected -> add subject -> over-max mark rejected -> bulk mark entry → list marks by examination → calculate preview → publish → view student results → apply grace marks (verify original preserved, adjustment/reason/approver stored, invalid grace rejected) → recalculate as version 2 (90%) → post-publication correction (stored as `CORRECTION` adjustment relative to current marks) → recalculate as version 3 (92%) → mark history → pass/fail criteria PATCH (validated 0–100; overall threshold affects preview status) → publish blocked while awaiting recalculation → recalculation of older publication uses next free version and supersedes active versions → publication DELETE → audit logs reachable.
 - Pass/fail criteria unit test: failed subject behavior with `require_all_subjects_pass` enabled/disabled and overall `passing_percentage` thresholds.
+- Student transfer regression: newly created classes/sections appear in lookup endpoints; mismatched class/section is rejected; class/section transfer closes the old enrollment and creates a new one; existing exam marks remain untouched; personal profile edits preserve enrollment/marks; section-change history and audit logs record old/new names, actor, and effective date.
 
-Additional manual/API scenarios worth covering as the project grows: transfers, absent/exempted calculations, supplementary attempts, transaction rollback, concurrent publication, and role-restricted operations.
+Additional manual/API scenarios worth covering as the project grows: absent/exempted calculations, supplementary attempts, transaction rollback, concurrent publication, and role-restricted operations.
 
 ### Frontend Checks
 

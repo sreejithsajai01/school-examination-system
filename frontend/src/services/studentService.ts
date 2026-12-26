@@ -1,5 +1,5 @@
 import api from './api'
-import type { Student, StudentEnrollment, PaginatedResponse } from '../types'
+import type { Student, StudentEnrollment, SectionChangeLog, PaginatedResponse } from '../types'
 
 export const studentService = {
   list: (p?: Record<string, string>) =>
@@ -14,4 +14,6 @@ export const studentService = {
     api.post<StudentEnrollment>(`/students/${id}/enrollments/`, d).then(r => r.data),
   transfer: (id: string, d: { new_class: string; new_section: string; academic_year: string; transfer_date: string }) =>
     api.post(`/students/${id}/transfer/`, d).then(r => r.data),
+  sectionHistory: (id: string) =>
+    api.get<SectionChangeLog[]>(`/students/${id}/section-history/`).then(r => r.data),
 }

@@ -51,6 +51,13 @@ export interface StudentEnrollment {
   start_date: string; end_date: string | null
   enrollment_status: 'ACTIVE' | 'CLOSED' | 'TRANSFERRED'; created_at: string
 }
+export interface SectionChangeLog {
+  id: string; action: string; changed_at: string; changed_by: string | null
+  effective_date: string | null
+  from_academic_year: string | null; from_class: string | null; from_section: string | null
+  to_academic_year: string | null; to_class: string | null; to_section: string | null
+  reason: string
+}
 
 // ─── Examinations ─────────────────────────────────────────────────────────
 export interface Examination {

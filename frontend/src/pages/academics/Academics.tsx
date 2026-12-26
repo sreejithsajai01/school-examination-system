@@ -12,6 +12,7 @@ function AcademicYearsTab() {
   const { data, isLoading, error } = useQuery({
     queryKey: ['academic-years'],
     queryFn: () => academicsService.getYears(),
+    staleTime: 0,
   })
   const { register, handleSubmit, reset } = useForm<{ name: string; start_date: string; end_date: string }>()
   const mut = useMutation({
@@ -89,7 +90,11 @@ function AcademicYearsTab() {
 function ClassesTab() {
   const qc = useQueryClient()
   const [showAdd, setShowAdd] = useState(false)
-  const { data, isLoading } = useQuery({ queryKey: ['classes'], queryFn: () => academicsService.getClasses() })
+  const { data, isLoading } = useQuery({
+    queryKey: ['classes'],
+    queryFn: () => academicsService.getClasses(),
+    staleTime: 0,
+  })
   const { register, handleSubmit, reset } = useForm<{ name: string }>()
   const mut = useMutation({
     mutationFn: (d: { name: string }) => academicsService.createClass(d),
@@ -142,8 +147,16 @@ function ClassesTab() {
 function SectionsTab() {
   const qc = useQueryClient()
   const [showAdd, setShowAdd] = useState(false)
-  const { data, isLoading } = useQuery({ queryKey: ['sections'], queryFn: () => academicsService.getSections() })
-  const { data: classes } = useQuery({ queryKey: ['classes'], queryFn: () => academicsService.getClasses() })
+  const { data, isLoading } = useQuery({
+    queryKey: ['sections'],
+    queryFn: () => academicsService.getSections(),
+    staleTime: 0,
+  })
+  const { data: classes } = useQuery({
+    queryKey: ['classes'],
+    queryFn: () => academicsService.getClasses(),
+    staleTime: 0,
+  })
   const { register, handleSubmit, reset } = useForm<{ academic_class: string; name: string }>()
   const mut = useMutation({
     mutationFn: (d: { academic_class: string; name: string }) => academicsService.createSection(d),

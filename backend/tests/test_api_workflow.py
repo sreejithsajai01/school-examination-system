@@ -292,6 +292,224 @@ def test_pass_fail_criteria_controls_result_status(reference_data):
     assert result.result_status == ResultStatus.FAIL
 
 
+# ── Student transfers / section history ─────────────────────────────────────
+
+def test_student_transfer_preserves_marks_and_logs_section_history(
+    api, admin_user, reference_data
+):
+    auth_client(api, admin_user)
+    year = reference_data["year"]
+    klass = reference_data["class"]
+    section = reference_data["section"]
+    subject = reference_data["subject"]
+
+    # Newly created classes/sections are available from the lookup endpoints
+    resp = api.post("/api/v1/classes/", {"name": "Grade 11"}, format="json")
+    assert resp.status_code == 201, resp.content
+    new_class = resp.json()
+    resp = api.post(
+        "/api/v1/sections/",
+        {"academic_class": new_class["id"], "name": "B"},
+        format="json",
+    )
+    assert resp.status_code == 201, resp.content
+    new_section = resp.json()
+
+    resp = api.get("/api/v1/classes/?page_size=200")
+    assert resp.status_code == 200
+    assert {c["id"] for c in resp.json()["results"]} >= {
+        str(klass.id), new_class["id"],
+    }
+    resp = api.get(f"/api/v1/sections/?academic_class={new_class['id']}&page_size=200")
+    assert resp.status_code == 200
+    assert [s["id"] for s in resp.json()["results"]] == [new_section["id"]]
+
+    # Create a student
+    resp = api.post(
+        "/api/v1/students/",
+        {
+            "admission_number": "TRANSFER-0001",
+            "first_name": "Transfer",
+            "last_name": "Student",
+            "date_of_birth": "2010-03-04",
+            "gender": "MALE",
+            "guardian_name": "Parent Student",
+            "guardian_contact": "07000000002",
+            "status": "ACTIVE",
+        },
+        format="json",
+    )
+    assert resp.status_code == 201, resp.content
+    student_id = resp.json()["id"]
+
+    # Enrollment rejects a section that belongs to a different class
+    resp = api.post(
+        f"/api/v1/students/{student_id}/enrollments/",
+        {
+            "academic_year": str(year.id),
+            "academic_class": str(klass.id),
+            "section": new_section["id"],
+            "start_date": "2025-04-01",
+        },
+        format="json",
+    )
+    assert resp.status_code == 400, resp.content
+    assert "section does not belong" in resp.json()["detail"].lower()
+
+    resp = api.post(
+        f"/api/v1/students/{student_id}/enrollments/",
+        {
+            "academic_year": str(year.id),
+            "academic_class": str(klass.id),
+            "section": str(section.id),
+            "start_date": "2025-04-01",
+        },
+        format="json",
+    )
+    assert resp.status_code == 201, resp.content
+    old_enrollment_id = resp.json()["id"]
+
+    # Examination, subject, and mark for the student
+    resp = api.post(
+        "/api/v1/examinations/",
+        {
+            "name": "Transfer Exam",
+            "academic_year": str(year.id),
+            "academic_class": str(klass.id),
+            "examination_type": ExaminationType.UNIT_TEST,
+            "start_date": "2025-09-10",
+            "end_date": "2025-09-20",
+            "status": ExaminationStatus.SCHEDULED,
+        },
+        format="json",
+    )
+    assert resp.status_code == 201, resp.content
+    exam_id = resp.json()["id"]
+    resp = api.post(
+        f"/api/v1/examinations/{exam_id}/subjects/",
+        {
+            "subject": str(subject.id),
+            "maximum_marks": "100.00",
+            "passing_marks": "35.00",
+            "examination_date": "2025-09-12",
+        },
+        format="json",
+    )
+    assert resp.status_code == 201, resp.content
+    exam_subject_id = resp.json()["id"]
+    resp = api.post(
+        "/api/v1/marks/bulk-entry/",
+        {
+            "marks": [
+                {
+                    "examination_subject": exam_subject_id,
+                    "student": student_id,
+                    "original_marks": "78.50",
+                    "attendance_status": "PRESENT",
+                    "attempt_number": 1,
+                }
+            ]
+        },
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    mark_id = resp.json()[0]["id"]
+
+    # Transfer rejects a section from the wrong class
+    resp = api.post(
+        f"/api/v1/students/{student_id}/transfer/",
+        {
+            "new_class": str(new_class["id"]),
+            "new_section": str(section.id),
+            "academic_year": str(year.id),
+            "transfer_date": "2025-06-15",
+        },
+        format="json",
+    )
+    assert resp.status_code == 400, resp.content
+
+    # Transfer to the new class/section
+    resp = api.post(
+        f"/api/v1/students/{student_id}/transfer/",
+        {
+            "new_class": new_class["id"],
+            "new_section": new_section["id"],
+            "academic_year": str(year.id),
+            "transfer_date": "2025-06-15",
+        },
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    assert resp.json()["enrollment_status"] == "ACTIVE"
+    assert resp.json()["class_name"] == "Grade 11"
+    assert resp.json()["section_name"] == "B"
+
+    # Old enrollment is preserved as transferred history
+    resp = api.get(f"/api/v1/students/{student_id}/enrollments/")
+    assert resp.status_code == 200
+    enrollments = resp.json()
+    assert len(enrollments) == 2
+    old_enrollment = next(e for e in enrollments if e["id"] == old_enrollment_id)
+    assert old_enrollment["enrollment_status"] == "TRANSFERRED"
+    assert old_enrollment["end_date"] == "2025-06-15"
+    assert old_enrollment["class_name"] == "Grade 10"
+    assert old_enrollment["section_name"] == "A"
+
+    # Exam marks are untouched by the class/section change
+    resp = api.get(f"/api/v1/marks/?examination_subject__examination={exam_id}")
+    assert resp.status_code == 200
+    marks = resp.json()["results"]
+    assert len(marks) == 1
+    assert marks[0]["id"] == mark_id
+    assert Decimal(marks[0]["original_marks"]) == Decimal("78.50")
+    assert Mark.objects.filter(id=mark_id, student_id=student_id).count() == 1
+
+    # Current enrollment and personal profile edits also preserve marks
+    resp = api.get(f"/api/v1/students/{student_id}/")
+    assert resp.json()["current_enrollment"]["class_name"] == "Grade 11"
+    assert resp.json()["current_enrollment"]["section_name"] == "B"
+    resp = api.patch(
+        f"/api/v1/students/{student_id}/",
+        {"first_name": "Updated"},
+        format="json",
+    )
+    assert resp.status_code == 200, resp.content
+    assert resp.json()["current_enrollment"]["section_name"] == "B"
+    assert Mark.objects.filter(id=mark_id).exists()
+
+    # Section-change history/log includes readable names, actor, and dates
+    resp = api.get(f"/api/v1/students/{student_id}/section-history/")
+    assert resp.status_code == 200, resp.content
+    history = resp.json()
+    actions = [item["action"] for item in history]
+    assert "ENROLL" in actions and "TRANSFER" in actions
+    transfer_log = next(item for item in history if item["action"] == "TRANSFER")
+    assert transfer_log["from_class"] == "Grade 10"
+    assert transfer_log["from_section"] == "A"
+    assert transfer_log["to_class"] == "Grade 11"
+    assert transfer_log["to_section"] == "B"
+    assert transfer_log["changed_by"] == "testadmin"
+    assert transfer_log["effective_date"] == "2025-06-15"
+    assert "Grade 11 / B" in transfer_log["reason"]
+    enroll_log = next(item for item in history if item["action"] == "ENROLL")
+    assert enroll_log["from_class"] is None
+    assert enroll_log["to_class"] == "Grade 10"
+    assert enroll_log["to_section"] == "A"
+
+    # Audit log stores old/new place details and username
+    resp = api.get("/api/v1/audit-logs/?action=TRANSFER&page_size=200")
+    assert resp.status_code == 200
+    logs = resp.json()["results"]
+    assert any(
+        log["entity_type"] == "Student"
+        and log["entity_id"] == student_id
+        and log["username"] == "testadmin"
+        and log["old_data"]["class_name"] == "Grade 10"
+        and log["new_data"]["section_name"] == "B"
+        for log in logs
+    )
+
+
 # ── Full workflow ──────────────────────────────────────────────────────────
 
 def test_full_examination_workflow(api, admin_user, reference_data):

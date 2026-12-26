@@ -1,6 +1,6 @@
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, User } from 'lucide-react'
+import { ArrowLeft, User, Clock } from 'lucide-react'
 import { studentService } from '../../services/studentService'
 import { PageLoader, ErrorMessage } from '../../components/common/Loader'
 
@@ -16,9 +16,18 @@ export default function StudentDetails() {
     queryFn: () => studentService.enrollments(id!),
     enabled: !!id,
   })
+  const { data: sectionHistory = [] } = useQuery({
+    queryKey: ['section-history', id],
+    queryFn: () => studentService.sectionHistory(id!),
+    enabled: !!id,
+  })
 
   if (isLoading) return <PageLoader />
   if (error || !student) return <ErrorMessage message="Student not found." />
+
+  const current = student.current_enrollment
+  const formatPlace = (klass: string | null, section: string | null) =>
+    klass || section ? `${klass ?? '—'} / ${section ?? '—'}` : '—'
 
   return (
     <div className="space-y-5 max-w-3xl">
@@ -43,6 +52,12 @@ export default function StudentDetails() {
             ['Gender', student.gender],
             ['Guardian', student.guardian_name],
             ['Contact', student.guardian_contact],
+            [
+              'Current Class & Section',
+              current
+                ? `${current.academic_year_name} · ${current.class_name} / ${current.section_name}`
+                : 'Not enrolled',
+            ],
           ].map(([k, v]) => (
             <div key={k}>
               <span className="text-gray-500">{k}</span>
@@ -84,6 +99,56 @@ export default function StudentDetails() {
                         {e.enrollment_status}
                       </span>
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="px-4 sm:px-5 py-4 border-b border-gray-100 flex items-center gap-2">
+          <Clock className="w-4 h-4 text-gray-500" />
+          <h3 className="font-semibold text-gray-900">Section Change History</h3>
+        </div>
+        {!sectionHistory.length ? (
+          <p className="p-6 text-sm text-gray-400 text-center">No section changes recorded</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px]">
+              <thead>
+                <tr>
+                  <th className="table-header">Effective Date</th>
+                  <th className="table-header">Changed By</th>
+                  <th className="table-header">Action</th>
+                  <th className="table-header">From</th>
+                  <th className="table-header">To</th>
+                  <th className="table-header">Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sectionHistory.map(h => (
+                  <tr key={h.id} className="hover:bg-gray-50">
+                    <td
+                      className="table-cell text-xs text-gray-500 whitespace-nowrap"
+                      title={new Date(h.changed_at).toLocaleString()}
+                    >
+                      {h.effective_date || new Date(h.changed_at).toLocaleDateString()}
+                    </td>
+                    <td className="table-cell">{h.changed_by ?? '—'}</td>
+                    <td className="table-cell">
+                      <span className={h.action === 'TRANSFER' ? 'badge-blue' : 'badge-gray'}>
+                        {h.action}
+                      </span>
+                    </td>
+                    <td className="table-cell text-sm">
+                      {h.from_class || h.from_section ? formatPlace(h.from_class, h.from_section) : '—'}
+                    </td>
+                    <td className="table-cell text-sm">
+                      {formatPlace(h.to_class, h.to_section)}
+                    </td>
+                    <td className="table-cell text-xs text-gray-500">{h.reason || '—'}</td>
                   </tr>
                 ))}
               </tbody>

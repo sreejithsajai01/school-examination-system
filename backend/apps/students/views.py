@@ -72,6 +72,7 @@ class StudentViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
                 section=data['section'],
                 start_date=data['start_date'],
                 enrolled_by=request.user,
+                request=request,
             )
         except ServiceError as e:
             return Response({'detail': e.message}, status=status.HTTP_400_BAD_REQUEST)
@@ -97,12 +98,18 @@ class StudentViewSet(AuditCRUDMixin, viewsets.ModelViewSet):
                 academic_year=academic_year,
                 transfer_date=data['transfer_date'],
                 transferred_by=request.user,
+                request=request,
             )
         except (Class.DoesNotExist, Section.DoesNotExist, AcademicYear.DoesNotExist) as e:
             return Response({'detail': str(e)}, status=status.HTTP_404_NOT_FOUND)
         except ServiceError as e:
             return Response({'detail': e.message}, status=status.HTTP_400_BAD_REQUEST)
         return Response(StudentEnrollmentSerializer(enrollment).data)
+
+    @action(detail=True, methods=['get'], url_path='section-history')
+    def section_history(self, request, pk=None):
+        student = self.get_object()
+        return Response(EnrollmentService.get_section_history(student))
 
     @action(detail=True, methods=['get'], url_path='results')
     def results(self, request, pk=None):
