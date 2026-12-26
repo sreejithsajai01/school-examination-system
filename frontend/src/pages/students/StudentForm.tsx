@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Controller, useForm } from 'react-hook-form'
+import type { FieldErrors, UseFormRegister } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -64,6 +65,26 @@ interface Props {
   student?: Student
   onSuccess: () => void
   onCancel: () => void
+}
+
+function Field({ label, name, type = 'text', register, errors, children }: {
+  label: string
+  name: keyof FormData
+  type?: string
+  register: UseFormRegister<FormData>
+  errors: FieldErrors<FormData>
+  children?: React.ReactNode
+}) {
+  const error = errors[name]
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+      {children ?? (
+        <input type={type} {...register(name)} className="input-field" />
+      )}
+      {error && <p className="mt-1 text-xs text-red-600">{String(error.message)}</p>}
+    </div>
+  )
 }
 
 export default function StudentForm({ student, onSuccess, onCancel }: Props) {
@@ -195,18 +216,6 @@ export default function StudentForm({ student, onSuccess, onCancel }: Props) {
     },
   })
 
-  const Field = ({ label, name, type = 'text', children }: {
-    label: string; name: keyof FormData; type?: string; children?: React.ReactNode
-  }) => (
-    <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-      {children ?? (
-        <input type={type} {...register(name)} className="input-field" />
-      )}
-      {errors[name] && <p className="mt-1 text-xs text-red-600">{String(errors[name]?.message)}</p>}
-    </div>
-  )
-
   return (
     <form onSubmit={handleSubmit(d => mut.mutate(d))} className="space-y-4">
       {mut.isError && (
@@ -220,26 +229,26 @@ export default function StudentForm({ student, onSuccess, onCancel }: Props) {
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Field label="Admission Number" name="admission_number" />
-        <Field label="Date of Birth" name="date_of_birth" type="date" />
-        <Field label="First Name" name="first_name" />
-        <Field label="Last Name" name="last_name" />
-        <Field label="Gender" name="gender">
+        <Field label="Admission Number" name="admission_number" register={register} errors={errors} />
+        <Field label="Date of Birth" name="date_of_birth" type="date" register={register} errors={errors} />
+        <Field label="First Name" name="first_name" register={register} errors={errors} />
+        <Field label="Last Name" name="last_name" register={register} errors={errors} />
+        <Field label="Gender" name="gender" register={register} errors={errors}>
           <select {...register('gender')} className="input-field">
             <option value="MALE">Male</option>
             <option value="FEMALE">Female</option>
             <option value="OTHER">Other</option>
           </select>
         </Field>
-        <Field label="Status" name="status">
+        <Field label="Status" name="status" register={register} errors={errors}>
           <select {...register('status')} className="input-field">
             <option value="ACTIVE">Active</option>
             <option value="INACTIVE">Inactive</option>
             <option value="TRANSFERRED">Transferred</option>
           </select>
         </Field>
-        <Field label="Guardian Name" name="guardian_name" />
-        <Field label="Guardian Contact" name="guardian_contact" />
+        <Field label="Guardian Name" name="guardian_name" register={register} errors={errors} />
+        <Field label="Guardian Contact" name="guardian_contact" register={register} errors={errors} />
       </div>
 
       <div className="border-t border-gray-100 pt-4 space-y-2">
@@ -257,7 +266,7 @@ export default function StudentForm({ student, onSuccess, onCancel }: Props) {
           </p>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-          <Field label="Academic Year" name="academic_year">
+          <Field label="Academic Year" name="academic_year" register={register} errors={errors}>
             <Controller
               control={control}
               name="academic_year"
@@ -281,7 +290,7 @@ export default function StudentForm({ student, onSuccess, onCancel }: Props) {
               )}
             />
           </Field>
-          <Field label="Class" name="academic_class">
+          <Field label="Class" name="academic_class" register={register} errors={errors}>
             <Controller
               control={control}
               name="academic_class"
@@ -305,7 +314,7 @@ export default function StudentForm({ student, onSuccess, onCancel }: Props) {
               )}
             />
           </Field>
-          <Field label="Section" name="section">
+          <Field label="Section" name="section" register={register} errors={errors}>
             <Controller
               control={control}
               name="section"
